@@ -8,9 +8,7 @@ use embassy_time::Duration;
 use hvac_core::domain::{HvacPatch, HvacState};
 use hvac_core::ports::{HvacDriverError, HvacUnitDriver};
 
-use crate::codec::{
-    decode_response_packet, encode_set_packet, Cn105CodecState, GetPacketType,
-};
+use crate::codec::{decode_response_packet, encode_set_packet, Cn105CodecState, GetPacketType};
 use crate::config::{MAX_CONSECUTIVE_TIMEOUTS, RESPONSE_TIMEOUT_MS};
 use crate::frame::{
     build_connect_packet, build_get_packet, verify_frame, CMD_CONNECT_RESPONSE, CMD_GET_RESPONSE,
@@ -199,7 +197,8 @@ impl<S: Cn105Serial> Cn105Driver<S> {
     /// Read a complete, verified CN105 frame from the serial port into `buf` with timeout.
     async fn read_frame(&mut self, buf: &mut [u8]) -> Result<usize, HvacDriverError> {
         let timeout = Duration::from_millis(self.response_timeout_ms);
-        match embassy_time::with_timeout(timeout, Self::read_frame_raw(&mut self.serial, buf)).await {
+        match embassy_time::with_timeout(timeout, Self::read_frame_raw(&mut self.serial, buf)).await
+        {
             Ok(res) => res,
             Err(_) => Err(HvacDriverError::Timeout),
         }
@@ -292,7 +291,10 @@ impl<S: Cn105Serial> HvacUnitDriver for Cn105Driver<S> {
 
         self.handle_success();
         self.state = self.state.with_patch(patch);
-        log::debug!("CN105 apply_patch verified with 0x61 ACK (frame len: {})", len);
+        log::debug!(
+            "CN105 apply_patch verified with 0x61 ACK (frame len: {})",
+            len
+        );
         Ok(self.state)
     }
 
@@ -316,9 +318,7 @@ mod tests {
     use std::collections::VecDeque;
     use std::vec::Vec;
 
-    use hvac_core::domain::{
-        FanSpeed, HvacMode, TemperatureCentiC, VaneHorizontal, VaneVertical,
-    };
+    use hvac_core::domain::{FanSpeed, HvacMode, TemperatureCentiC, VaneHorizontal, VaneVertical};
 
     use crate::codec::{SUBTYPE_ROOM_TEMP, SUBTYPE_SETTINGS, SUBTYPE_STATUS};
     use crate::frame::{
@@ -500,10 +500,15 @@ mod tests {
                 vane_vertical: Some(VaneVertical::Pos3),
                 vane_horizontal: Some(VaneHorizontal::Center),
             };
-            driver.serial_mut().push_response(&build_set_response_packet());
+            driver
+                .serial_mut()
+                .push_response(&build_set_response_packet());
 
             // Act
-            let state = driver.apply_patch(&patch).await.expect("apply_patch must succeed");
+            let state = driver
+                .apply_patch(&patch)
+                .await
+                .expect("apply_patch must succeed");
 
             // Assert
             assert!(state.power);
@@ -513,7 +518,10 @@ mod tests {
             assert_eq!(state.vane_vertical, VaneVertical::Pos3);
             assert_eq!(state.vane_horizontal, VaneHorizontal::Center);
 
-            let last_pkt = driver.serial().last_written().expect("0x41 packet must be written");
+            let last_pkt = driver
+                .serial()
+                .last_written()
+                .expect("0x41 packet must be written");
             assert_eq!(last_pkt[0], HEADER_MAGIC);
             assert_eq!(last_pkt[1], crate::frame::CMD_SET_REQUEST);
             assert_eq!(verify_frame(last_pkt), Ok(()));
@@ -554,20 +562,32 @@ mod tests {
             for i in 1..=4 {
                 let res = driver.poll().await;
                 assert_eq!(res, Err(HvacDriverError::Timeout));
-                assert!(driver.is_connected(), "driver should still be connected after {} timeouts", i);
+                assert!(
+                    driver.is_connected(),
+                    "driver should still be connected after {} timeouts",
+                    i
+                );
                 assert_eq!(driver.consecutive_errors(), i);
             }
 
             // 5th timeout: hits MAX_CONSECUTIVE_TIMEOUTS, disconnects
             let res5 = driver.poll().await;
             assert_eq!(res5, Err(HvacDriverError::Timeout));
-            assert!(!driver.is_connected(), "driver must be disconnected after 5 timeouts");
+            assert!(
+                !driver.is_connected(),
+                "driver must be disconnected after 5 timeouts"
+            );
             assert!(!driver.state().connected);
             assert_eq!(driver.consecutive_errors(), 5);
 
             // Next poll: must attempt 0x5A connect handshake
-            driver.serial_mut().push_response(&build_connect_response_packet());
-            let reconn_state = driver.poll().await.expect("reconnect handshake must succeed");
+            driver
+                .serial_mut()
+                .push_response(&build_connect_response_packet());
+            let reconn_state = driver
+                .poll()
+                .await
+                .expect("reconnect handshake must succeed");
 
             assert!(reconn_state.connected);
             assert!(driver.is_connected());
@@ -596,7 +616,10 @@ mod tests {
             let mut driver = Cn105Driver::new(serial);
 
             // Act
-            let state = driver.poll().await.expect("resyncing header magic must succeed");
+            let state = driver
+                .poll()
+                .await
+                .expect("resyncing header magic must succeed");
 
             // Assert
             assert!(state.connected);
@@ -635,7 +658,9 @@ mod tests {
             driver.poll().await.expect("handshake must succeed");
 
             // Respond to set packet with a connect response (0x7A) instead of 0x61 ACK
-            driver.serial_mut().push_response(&build_connect_response_packet());
+            driver
+                .serial_mut()
+                .push_response(&build_connect_response_packet());
 
             let patch = HvacPatch {
                 power: Some(true),
@@ -710,5 +735,3 @@ mod tests {
         });
     }
 }
-
-

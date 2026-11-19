@@ -119,9 +119,7 @@ impl<'a> AsyncHandler for HvacOnOff<'a> {
                 Self::CLUSTER.read(ctx.attr(), writer)
             } else {
                 match ctx.attr().attr_id as u16 {
-                    x if x == on_off::AttributeId::OnOff as u16 => {
-                        Reply::set(writer, self.is_on())
-                    }
+                    x if x == on_off::AttributeId::OnOff as u16 => Reply::set(writer, self.is_on()),
                     _ => Err(ErrorCode::AttributeNotFound.into()),
                 }
             }
@@ -194,9 +192,7 @@ impl<'a> AsyncHandler for HvacOnOff<'a> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use hvac_core::domain::{
-        FanSpeed, HvacMode, TemperatureCentiC, VaneHorizontal, VaneVertical,
-    };
+    use hvac_core::domain::{FanSpeed, HvacMode, TemperatureCentiC, VaneHorizontal, VaneVertical};
     use hvac_core::events::SystemStateWatch;
     use hvac_core::ports::CommandChannel;
 

@@ -68,9 +68,7 @@ mod tests {
     use crate::on_off::HvacOnOffConfig;
     use crate::readiness::ClusterReadinessBarrier;
     use crate::thermostat::HvacThermostatConfig;
-    use hvac_core::domain::{
-        FanSpeed, HvacMode, TemperatureCentiC, VaneHorizontal, VaneVertical,
-    };
+    use hvac_core::domain::{FanSpeed, HvacMode, TemperatureCentiC, VaneHorizontal, VaneVertical};
     use hvac_core::events::SystemStateWatch;
     use hvac_core::ports::{CommandChannel, HvacControllerHandle};
     use rs_matter::dm::clusters::decl::fan_control::FanModeEnum;

@@ -61,6 +61,8 @@ use hvac_core::ports::{CommandChannel, HvacControllerHandle};
 use hvac_core::service::DiagnosticsService;
 
 #[cfg(target_arch = "riscv32")]
+use edf_ota::FlashOtaDriver;
+#[cfg(target_arch = "riscv32")]
 use hvac_adapter_cn105::{Cn105Driver, EspUartSerial};
 #[cfg(target_arch = "riscv32")]
 use hvac_adapter_gpio::boot_button::{
@@ -76,8 +78,6 @@ use hvac_adapter_matter::{
     HvacOnOffConfig, HvacThermostat, HvacThermostatConfig, MatterController,
     MatterControllerConfig, MatterHvacReporter, MatterPeripherals,
 };
-#[cfg(target_arch = "riscv32")]
-use edf_ota::FlashOtaDriver;
 
 #[cfg(target_arch = "riscv32")]
 use self::hardware_info::FirmwareHardwareInfo;

@@ -183,10 +183,7 @@ impl EcosystemInfoDriver for ClusterReadinessBarrier {
                     "fan_subscribed",
                     EcosystemValue::Bool(self.is_fan_control_ready()),
                 )
-                .with_property(
-                    "fan_endpoint",
-                    EcosystemValue::Int(FAN_ENDPOINT_ID as i64),
-                );
+                .with_property("fan_endpoint", EcosystemValue::Int(FAN_ENDPOINT_ID as i64));
         }
 
         let matter_ptr = self.matter.load(Ordering::Acquire);

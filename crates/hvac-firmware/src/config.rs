@@ -57,8 +57,7 @@ pub const WIFI_KVS_OFFSET: u32 = 0x6c0000;
 pub const WIFI_KVS_SIZE: u32 = 0x2000;
 
 /// Flash range for the dedicated Wi-Fi credentials store.
-pub const WIFI_KVS_RANGE: Range<u32> =
-    WIFI_KVS_OFFSET..WIFI_KVS_OFFSET + WIFI_KVS_SIZE;
+pub const WIFI_KVS_RANGE: Range<u32> = WIFI_KVS_OFFSET..WIFI_KVS_OFFSET + WIFI_KVS_SIZE;
 
 /// Start offset of the `matter_kvs` partition in flash (from partitions.csv).
 pub const MATTER_KVS_OFFSET: u32 = 0x6c2000;
@@ -67,8 +66,7 @@ pub const MATTER_KVS_OFFSET: u32 = 0x6c2000;
 pub const MATTER_KVS_SIZE: u32 = 0x6000;
 
 /// Flash range for the Matter KV blob store.
-pub const MATTER_KVS_RANGE: Range<u32> =
-    MATTER_KVS_OFFSET..MATTER_KVS_OFFSET + MATTER_KVS_SIZE;
+pub const MATTER_KVS_RANGE: Range<u32> = MATTER_KVS_OFFSET..MATTER_KVS_OFFSET + MATTER_KVS_SIZE;
 
 // ============================================================================
 // Memory & Logging Configuration

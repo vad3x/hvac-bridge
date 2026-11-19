@@ -22,7 +22,10 @@ impl SystemResetDriver for FirmwareResetDriver {
             #[cfg(not(feature = "dummy-persist"))]
             match scope {
                 ResetScope::Ecosystem => {
-                    erase_flash_range(&crate::config::MATTER_KVS_RANGE, "Matter KVS (ecosystem only)");
+                    erase_flash_range(
+                        &crate::config::MATTER_KVS_RANGE,
+                        "Matter KVS (ecosystem only)",
+                    );
                 }
                 ResetScope::Factory => {
                     erase_flash_range(&crate::config::MATTER_KVS_RANGE, "Matter KVS");
@@ -73,7 +76,10 @@ pub fn erase_flash_range(range: &core::ops::Range<u32>, label: &str) {
         let sector = addr / SECTOR_SIZE;
         let ret = unsafe { spiflash::esp_rom_spiflash_erase_sector(sector) };
         if ret != spiflash::ESP_ROM_SPIFLASH_RESULT_OK {
-            warn!("Flash erase sector {} for {} failed: {}", sector, label, ret);
+            warn!(
+                "Flash erase sector {} for {} failed: {}",
+                sector, label, ret
+            );
         }
         addr += SECTOR_SIZE;
     }

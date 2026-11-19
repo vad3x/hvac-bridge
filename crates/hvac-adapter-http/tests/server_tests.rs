@@ -258,13 +258,8 @@ fn test_get_status_returns_json_with_hvac_telemetry() {
         compressor_freq_hz: Some(38),
     });
     const ECOSYSTEMS: &[EcosystemId] = &[EcosystemId::new("Matter")];
-    let diagnostics = DiagnosticsService::with_ecosystem(
-        &hardware,
-        &(),
-        ECOSYSTEMS,
-        &state_watch,
-        &hvac_watch,
-    );
+    let diagnostics =
+        DiagnosticsService::with_ecosystem(&hardware, &(), ECOSYSTEMS, &state_watch, &hvac_watch);
     let mut ota_driver = MockOtaFlashDriver::new(false);
     let mut server = HttpServer::new_unbound(
         hvac_handle,
@@ -284,7 +279,9 @@ fn test_get_status_returns_json_with_hvac_telemetry() {
     assert!(response_str.starts_with("HTTP/1.1 200 OK"));
     assert!(response_str.contains("Content-Type: application/json"));
 
-    let header_end = response_str.find("\r\n\r\n").expect("Missing header separator");
+    let header_end = response_str
+        .find("\r\n\r\n")
+        .expect("Missing header separator");
     let json_body = &response_str[header_end + 4..];
     let val: Value = serde_json::from_str(json_body).expect("Invalid JSON");
     assert_eq!(val["device_type"], "hvac_bridge");
@@ -496,7 +493,8 @@ impl hvac_core::ports::SystemResetDriver for RecordingResetDriver {
             hvac_core::ports::ResetScope::Ecosystem => 1,
             hvac_core::ports::ResetScope::Factory => 2,
         };
-        self.erased_scope.store(val, std::sync::atomic::Ordering::SeqCst);
+        self.erased_scope
+            .store(val, std::sync::atomic::Ordering::SeqCst);
     }
     fn reboot(&self) -> ! {
         assert_eq!(
@@ -615,7 +613,8 @@ impl hvac_core::ports::SystemResetDriver for RecordingFactoryResetDriver {
             hvac_core::ports::ResetScope::Ecosystem => 1,
             hvac_core::ports::ResetScope::Factory => 2,
         };
-        self.erased_scope.store(val, std::sync::atomic::Ordering::SeqCst);
+        self.erased_scope
+            .store(val, std::sync::atomic::Ordering::SeqCst);
     }
     fn reboot(&self) -> ! {
         assert_eq!(

@@ -19,6 +19,5 @@ pub use frame::{
     build_set_response_packet, checksum, verify_frame, CONNECT_LEN, HEADER_MAGIC, PACKET_LEN,
 };
 
-
 #[cfg(target_arch = "riscv32")]
 pub use uart::EspUartSerial;

@@ -125,7 +125,9 @@ impl<'a> HvacThermostat<'a> {
             || room_changed
             || prev_operating != state.operating
         {
-            info!("HvacThermostat state changed -> bumping dataver and signaling subscriber notify");
+            info!(
+                "HvacThermostat state changed -> bumping dataver and signaling subscriber notify"
+            );
             self.dataver.changed();
             self.state_changed.signal(());
         }
@@ -328,9 +330,7 @@ impl<'a> HvacThermostat<'a> {
     /// Cluster definition with Heating and Cooling features (`0x0003`, rev 7).
     pub const CLUSTER: Cluster<'static> = thermostat::FULL_CLUSTER
         .with_revision(7)
-        .with_features(
-            thermostat::Feature::HEATING.bits() | thermostat::Feature::COOLING.bits(),
-        )
+        .with_features(thermostat::Feature::HEATING.bits() | thermostat::Feature::COOLING.bits())
         .with_attrs(with!(
             system;
             thermostat::AttributeId::LocalTemperature
@@ -399,10 +399,7 @@ impl<'a> AsyncHandler for HvacThermostat<'a> {
                         Reply::set(writer, TemperatureCentiC::MAX_SETPOINT.0)
                     }
                     x if x == thermostat::AttributeId::ControlSequenceOfOperation as u16 => {
-                        Reply::set(
-                            writer,
-                            ControlSequenceOfOperationEnum::CoolingAndHeating,
-                        )
+                        Reply::set(writer, ControlSequenceOfOperationEnum::CoolingAndHeating)
                     }
                     x if x == thermostat::AttributeId::SystemMode as u16 => {
                         Reply::set(writer, self.system_mode())

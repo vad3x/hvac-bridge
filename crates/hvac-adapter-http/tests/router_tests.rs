@@ -508,11 +508,23 @@ fn test_format_status_json_with_multiple_fabrics_and_endpoints() {
     assert_eq!(fabrics[1]["label"], "Home Assistant Core");
 
     let endpoints = &val["active_ecosystem"]["endpoints"];
-    assert_eq!(val["active_ecosystem"]["properties"]["thermostat_subscribed"], true);
-    assert_eq!(val["active_ecosystem"]["properties"]["thermostat_endpoint"], 1);
-    assert_eq!(val["active_ecosystem"]["properties"]["on_off_subscribed"], true);
+    assert_eq!(
+        val["active_ecosystem"]["properties"]["thermostat_subscribed"],
+        true
+    );
+    assert_eq!(
+        val["active_ecosystem"]["properties"]["thermostat_endpoint"],
+        1
+    );
+    assert_eq!(
+        val["active_ecosystem"]["properties"]["on_off_subscribed"],
+        true
+    );
     assert_eq!(val["active_ecosystem"]["properties"]["on_off_endpoint"], 1);
-    assert_eq!(val["active_ecosystem"]["properties"]["fan_subscribed"], false);
+    assert_eq!(
+        val["active_ecosystem"]["properties"]["fan_subscribed"],
+        false
+    );
     assert_eq!(val["active_ecosystem"]["properties"]["fan_endpoint"], 2);
     assert_eq!(endpoints.as_array().unwrap().len(), 3);
     assert_eq!(endpoints[0]["name"], "Thermostat");

@@ -112,18 +112,35 @@ pub fn build_get_packet_raw(subtype: u8) -> [u8; PACKET_LEN] {
 
 /// Build a standard 8-byte CN105 connect response packet (`0x7A`).
 pub fn build_connect_response_packet() -> [u8; CONNECT_LEN] {
-    let mut pkt = [0xFC, CMD_CONNECT_RESPONSE, SUBHEADER_1, SUBHEADER_2, 0x02, 0xCA, 0x01, 0];
+    let mut pkt = [
+        0xFC,
+        CMD_CONNECT_RESPONSE,
+        SUBHEADER_1,
+        SUBHEADER_2,
+        0x02,
+        0xCA,
+        0x01,
+        0,
+    ];
     pkt[CONNECT_LEN - 1] = checksum(&pkt[..CONNECT_LEN - 1]);
     pkt
 }
 
 /// Build a standard 8-byte CN105 set ACK response packet (`0x61`).
 pub fn build_set_response_packet() -> [u8; CONNECT_LEN] {
-    let mut pkt = [0xFC, CMD_SET_RESPONSE, SUBHEADER_1, SUBHEADER_2, 0x02, 0x00, 0x00, 0];
+    let mut pkt = [
+        0xFC,
+        CMD_SET_RESPONSE,
+        SUBHEADER_1,
+        SUBHEADER_2,
+        0x02,
+        0x00,
+        0x00,
+        0,
+    ];
     pkt[CONNECT_LEN - 1] = checksum(&pkt[..CONNECT_LEN - 1]);
     pkt
 }
-
 
 // ============================================================================
 // Unit Tests
@@ -268,4 +285,3 @@ mod tests {
         assert_eq!(verify_frame(&packet), Ok(()));
     }
 }
-

@@ -23,4 +23,3 @@ pub const DEFAULT_TX_PIN: u8 = 18;
 
 /// Default RX GPIO pin number for CN105 interface (GPIO19).
 pub const DEFAULT_RX_PIN: u8 = 19;
-

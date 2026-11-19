@@ -80,4 +80,3 @@ impl<'a> Cn105Serial for EspUartSerial<'a> {
         Ok(())
     }
 }
-

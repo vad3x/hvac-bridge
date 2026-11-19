@@ -99,7 +99,9 @@ impl<'a> HvacFanControl<'a> {
         let prev_swing_h = self.swing_horizontal.swap(new_swing_h, Ordering::SeqCst);
 
         if speed_changed || prev_swing_v != new_swing_v || prev_swing_h != new_swing_h {
-            info!("HvacFanControl state changed -> bumping dataver and signaling subscriber notify");
+            info!(
+                "HvacFanControl state changed -> bumping dataver and signaling subscriber notify"
+            );
             self.dataver.changed();
             self.state_changed.signal(());
         }
@@ -388,9 +390,7 @@ mod tests {
     static BARRIER: ClusterReadinessBarrier =
         ClusterReadinessBarrier::new(hvac_core::events::SystemStateSender::new(&WATCH));
 
-    fn create_test_fan_control<'a>(
-        channel: &'a CommandChannel,
-    ) -> HvacFanControl<'a> {
+    fn create_test_fan_control<'a>(channel: &'a CommandChannel) -> HvacFanControl<'a> {
         let handle = HvacControllerHandle::new(channel.sender());
         HvacFanControl::new(HvacFanControlConfig {
             hvac: handle,
@@ -406,7 +406,10 @@ mod tests {
 
         // Act & Assert
         assert_eq!(fan.fan_mode(), FanModeEnum::Auto);
-        assert_eq!(fan.fan_mode_sequence(), FanModeSequenceEnum::OffLowMedHighAuto);
+        assert_eq!(
+            fan.fan_mode_sequence(),
+            FanModeSequenceEnum::OffLowMedHighAuto
+        );
         assert_eq!(fan.percent_setting(), Nullable::some(DEFAULT_FAN_PERCENT));
         assert_eq!(fan.percent_current(), DEFAULT_FAN_PERCENT);
         assert_eq!(fan.speed_max(), 100);

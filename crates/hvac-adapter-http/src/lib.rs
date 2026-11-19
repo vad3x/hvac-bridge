@@ -32,7 +32,9 @@ mod tests {
         let mut html = std::string::String::new();
 
         // Act
-        decoder.read_to_string(&mut html).expect("Decompression failed");
+        decoder
+            .read_to_string(&mut html)
+            .expect("Decompression failed");
 
         // Assert
         assert!(html.to_lowercase().contains("<!doctype html>"));

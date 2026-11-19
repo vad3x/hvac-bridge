@@ -31,12 +31,12 @@ pub use config::{
     DEV_TYPE_ROOM_AIR_CONDITIONER, FAN_ENDPOINT_ID, MATTER_ECOSYSTEM, MATTER_KVS_RANGE,
     MAX_SUBSCRIPTION_INTERVAL_SECS, ON_OFF_ENDPOINT_ID, THERMOSTAT_ENDPOINT_ID, WIFI_KVS_RANGE,
 };
+#[cfg(target_arch = "riscv32")]
+pub use controller::{create_kv_blob_store, ConnectionMonitor};
 pub use controller::{
     has_active_controller_fabric, DeviceInfo, MatterController, MatterControllerConfig,
     MatterPeripherals, PartitionedWifiStore, APPLE_HOME_HUB_VENDOR_ID, BUMP_SIZE, PID, VID,
 };
-#[cfg(target_arch = "riscv32")]
-pub use controller::{create_kv_blob_store, ConnectionMonitor};
 
 pub use fan_control::{HvacFanControl, HvacFanControlConfig};
 pub use on_off::{HvacOnOff, HvacOnOffConfig};
