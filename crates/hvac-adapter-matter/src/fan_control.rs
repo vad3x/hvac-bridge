@@ -274,7 +274,9 @@ impl<'a> MatterCluster for HvacFanControl<'a> {
 
 impl<'a> AsyncHandler for HvacFanControl<'a> {
     async fn read(&self, ctx: impl ReadContext, reply: impl ReadReply) -> Result<(), Error> {
-        self.config.readiness.mark_fan_control_ready();
+        self.config
+            .readiness
+            .mark_fan_control_ready_for_fabric(ctx.attr().fab_idx);
 
         if let Some(writer) = reply.with_dataver(self.dataver.get())? {
             if ctx.attr().is_system() {

@@ -4,9 +4,9 @@
 //! and implements `EcosystemInfoDriver` to report
 //! Matter pairing and cluster subscription status.
 
-use core::sync::atomic::{AtomicBool, Ordering};
+use core::sync::atomic::{AtomicBool, AtomicU32, Ordering};
 use edf_matter::readiness::ClusterReadinessBarrier as SharedReadinessBarrier;
-use hvac_core::domain::ecosystem::ClusterInfo;
+use hvac_core::domain::ecosystem::{ClusterInfo, FabricSubscription};
 use hvac_core::domain::{EcosystemStatus, EcosystemValue, EndpointInfo, FabricInfo, FabricLabel};
 use hvac_core::events::SystemStateSender;
 use hvac_core::ports::EcosystemInfoDriver;
@@ -30,6 +30,9 @@ pub struct ClusterReadinessBarrier {
     on_off_ready: AtomicBool,
     thermostat_ready: AtomicBool,
     fan_control_ready: AtomicBool,
+    on_off_fabrics: AtomicU32,
+    thermostat_fabrics: AtomicU32,
+    fan_control_fabrics: AtomicU32,
     fan_required: AtomicBool,
     matter: AtomicPtr<rs_matter::Matter<'static>>,
 }
@@ -42,6 +45,9 @@ impl ClusterReadinessBarrier {
             on_off_ready: AtomicBool::new(false),
             thermostat_ready: AtomicBool::new(false),
             fan_control_ready: AtomicBool::new(false),
+            on_off_fabrics: AtomicU32::new(0),
+            thermostat_fabrics: AtomicU32::new(0),
+            fan_control_fabrics: AtomicU32::new(0),
             fan_required: AtomicBool::new(false),
             matter: AtomicPtr::new(core::ptr::null_mut()),
         }
@@ -70,21 +76,48 @@ impl ClusterReadinessBarrier {
 
     /// Mark the On/Off cluster (Endpoint 1) as subscription-primed.
     pub fn mark_on_off_ready(&self) {
+        self.mark_on_off_ready_for_fabric(0);
+    }
+
+    /// Mark the On/Off cluster (Endpoint 1) as subscription-primed for a specific fabric.
+    pub fn mark_on_off_ready_for_fabric(&self, fab_idx: u8) {
         let was_ready = self.is_ready();
+        if (1..=32).contains(&fab_idx) {
+            self.on_off_fabrics
+                .fetch_or(1 << (fab_idx - 1), Ordering::Release);
+        }
         self.on_off_ready.store(true, Ordering::Release);
         self.publish_readiness_transition(was_ready);
     }
 
     /// Mark the Thermostat cluster (Endpoint 1) as subscription-primed.
     pub fn mark_thermostat_ready(&self) {
+        self.mark_thermostat_ready_for_fabric(0);
+    }
+
+    /// Mark the Thermostat cluster (Endpoint 1) as subscription-primed for a specific fabric.
+    pub fn mark_thermostat_ready_for_fabric(&self, fab_idx: u8) {
         let was_ready = self.is_ready();
+        if (1..=32).contains(&fab_idx) {
+            self.thermostat_fabrics
+                .fetch_or(1 << (fab_idx - 1), Ordering::Release);
+        }
         self.thermostat_ready.store(true, Ordering::Release);
         self.publish_readiness_transition(was_ready);
     }
 
     /// Mark the Fan Control cluster (Endpoint 1) as subscription-primed.
     pub fn mark_fan_control_ready(&self) {
+        self.mark_fan_control_ready_for_fabric(0);
+    }
+
+    /// Mark the Fan Control cluster (Endpoint 1) as subscription-primed for a specific fabric.
+    pub fn mark_fan_control_ready_for_fabric(&self, fab_idx: u8) {
         let was_ready = self.is_ready();
+        if (1..=32).contains(&fab_idx) {
+            self.fan_control_fabrics
+                .fetch_or(1 << (fab_idx - 1), Ordering::Release);
+        }
         self.fan_control_ready.store(true, Ordering::Release);
         self.publish_readiness_transition(was_ready);
     }
@@ -120,6 +153,9 @@ impl ClusterReadinessBarrier {
         self.on_off_ready.store(false, Ordering::Release);
         self.thermostat_ready.store(false, Ordering::Release);
         self.fan_control_ready.store(false, Ordering::Release);
+        self.on_off_fabrics.store(0, Ordering::Release);
+        self.thermostat_fabrics.store(0, Ordering::Release);
+        self.fan_control_fabrics.store(0, Ordering::Release);
         self.publication.reset();
     }
 
@@ -196,15 +232,43 @@ impl EcosystemInfoDriver for ClusterReadinessBarrier {
         let matter_ptr = self.matter.load(Ordering::Acquire);
         if !matter_ptr.is_null() {
             let matter = unsafe { &*matter_ptr };
+            let thermostat_mask = self.thermostat_fabrics.load(Ordering::Acquire);
+            let on_off_mask = self.on_off_fabrics.load(Ordering::Acquire);
+            let fan_mask = self.fan_control_fabrics.load(Ordering::Acquire);
+
             matter.with_state(|state| {
                 for fab in state.fabrics.iter() {
-                    status = status.with_fabric(FabricInfo::new(
-                        fab.fab_idx().get(),
+                    let fab_idx = fab.fab_idx().get();
+                    let bit = if (1..=32).contains(&fab_idx) {
+                        1 << (fab_idx - 1)
+                    } else {
+                        0
+                    };
+
+                    let mut fabric_info = FabricInfo::new(
+                        fab_idx,
                         fab.vendor_id(),
                         fab.fabric_id(),
                         fab.node_id(),
                         FabricLabel::from_str(fab.label()),
-                    ));
+                    );
+
+                    if (thermostat_mask & bit) != 0 {
+                        fabric_info = fabric_info.with_subscription(FabricSubscription::new(
+                            THERMOSTAT_ENDPOINT_ID,
+                            0x0201,
+                        ));
+                    }
+                    if (on_off_mask & bit) != 0 {
+                        fabric_info = fabric_info
+                            .with_subscription(FabricSubscription::new(ON_OFF_ENDPOINT_ID, 0x0006));
+                    }
+                    if (fan_mask & bit) != 0 {
+                        fabric_info = fabric_info
+                            .with_subscription(FabricSubscription::new(FAN_ENDPOINT_ID, 0x0202));
+                    }
+
+                    status = status.with_fabric(fabric_info);
                 }
             });
         }
