@@ -441,6 +441,47 @@ def push_ota_to_device(
             conn.close()
 
 
+def normalize_mac(mac: str) -> str:
+    cleaned = mac.strip().replace(":", "").replace("-", "").lower()
+    if not cleaned or cleaned == "unknown":
+        return "unknown"
+    return cleaned
+
+
+def build_deploy_tag_name(mac: str, ip: str, version_ref: str) -> str:
+    mac_slug = normalize_mac(mac)
+    device_slug = mac_slug if mac_slug != "unknown" else ip.replace(".", "-")
+    return f"deploy/{device_slug}/{version_ref}"
+
+
+def resolve_git_version_ref(repo_dir: Path) -> Optional[str]:
+    for args in (
+        ["git", "describe", "--tags", "--match", "v[0-9]*.[0-9]*.[0-9]*", "--long", "--abbrev=7"],
+        ["git", "rev-parse", "--short=7", "HEAD"],
+    ):
+        res = subprocess.run(args, cwd=repo_dir, capture_output=True, text=True)
+        if res.returncode == 0 and res.stdout.strip():
+            return res.stdout.strip()
+    return None
+
+
+def tag_deployed_device(repo_dir: Path, device: DiscoveredDevice) -> Optional[str]:
+    version_ref = resolve_git_version_ref(repo_dir)
+    if not version_ref:
+        return None
+    tag_name = build_deploy_tag_name(device.mac, device.ip, version_ref)
+    msg = f"Deployed {version_ref} to {device.name} ({device.mac}) at {device.ip}"
+    res = subprocess.run(
+        ["git", "tag", "-f", "-a", tag_name, "-m", msg],
+        cwd=repo_dir,
+        capture_output=True,
+        text=True,
+    )
+    if res.returncode == 0:
+        return tag_name
+    return None
+
+
 def main():
     parser = argparse.ArgumentParser(
         description="Stream signed firmware updates to CN105 HVAC Bridge devices over HTTP."
@@ -481,6 +522,11 @@ def main():
         type=float,
         default=60.0,
         help="HTTP upload timeout in seconds (default: 60.0)",
+    )
+    parser.add_argument(
+        "--no-tag",
+        action="store_true",
+        help="Skip creating a deploy/<mac>/<version> git tag",
     )
 
     args = parser.parse_args()
@@ -574,6 +620,7 @@ def main():
             targets = prompt_device_selection(discovered)
 
     # 4. Stream OTA update to resolved targets sequentially
+    repo_dir = Path(__file__).resolve().parent.parent
     success_count = 0
     total_targets = len(targets)
 
@@ -582,6 +629,11 @@ def main():
             print(f"\n========================================================")
             print(f"[{idx}/{total_targets}] Updating {dev.name} ({dev.ip})")
             print(f"========================================================")
+
+        if normalize_mac(dev.mac) == "unknown":
+            status = probe_hvac_status(dev.ip, port=dev.port, timeout=1.5)
+            if status and status.get("mac"):
+                dev.mac = status["mac"]
 
         ok = push_ota_to_device(
             device=dev,
@@ -592,6 +644,10 @@ def main():
         )
         if ok:
             success_count += 1
+            if not args.no_tag:
+                tag_name = tag_deployed_device(repo_dir, dev)
+                if tag_name:
+                    print(f"🏷️  Tagged deployment: {tag_name}")
 
     print("\nSummary:")
     print(f"  Total targets: {total_targets}")
