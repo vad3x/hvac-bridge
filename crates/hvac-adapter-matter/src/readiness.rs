@@ -6,6 +6,7 @@
 
 use core::sync::atomic::{AtomicBool, Ordering};
 use edf_matter::readiness::ClusterReadinessBarrier as SharedReadinessBarrier;
+use hvac_core::domain::ecosystem::ClusterInfo;
 use hvac_core::domain::{EcosystemStatus, EcosystemValue, EndpointInfo, FabricInfo, FabricLabel};
 use hvac_core::events::SystemStateSender;
 use hvac_core::ports::EcosystemInfoDriver;
@@ -135,26 +136,32 @@ impl ClusterReadinessBarrier {
 impl EcosystemInfoDriver for ClusterReadinessBarrier {
     fn status(&self) -> Option<EcosystemStatus> {
         let mut status = EcosystemStatus::new(MATTER_ECOSYSTEM, self.is_paired())
-            .with_endpoint(EndpointInfo {
-                id: THERMOSTAT_ENDPOINT_ID,
-                name: "Thermostat",
-                cluster: "Thermostat",
-                ready: self.is_thermostat_ready(),
-            })
-            .with_endpoint(EndpointInfo {
-                id: ON_OFF_ENDPOINT_ID,
-                name: "Power",
-                cluster: "OnOff",
-                ready: self.is_on_off_ready(),
-            });
+            .with_endpoint(
+                EndpointInfo::new(
+                    THERMOSTAT_ENDPOINT_ID,
+                    "Thermostat",
+                    crate::config::DEV_TYPE_ROOM_AIR_CONDITIONER.dtype as u32,
+                )
+                .with_cluster(ClusterInfo::new(0x0201, "Thermostat")),
+            )
+            .with_endpoint(
+                EndpointInfo::new(
+                    ON_OFF_ENDPOINT_ID,
+                    "Power",
+                    crate::config::DEV_TYPE_ROOM_AIR_CONDITIONER.dtype as u32,
+                )
+                .with_cluster(ClusterInfo::new(0x0006, "OnOff")),
+            );
 
         if self.fan_required.load(Ordering::Acquire) || self.is_fan_control_ready() {
-            status = status.with_endpoint(EndpointInfo {
-                id: FAN_ENDPOINT_ID,
-                name: "Fan & Vane",
-                cluster: "FanControl",
-                ready: self.is_fan_control_ready(),
-            });
+            status = status.with_endpoint(
+                EndpointInfo::new(
+                    FAN_ENDPOINT_ID,
+                    "Fan & Vane",
+                    crate::config::DEV_TYPE_ROOM_AIR_CONDITIONER.dtype as u32,
+                )
+                .with_cluster(ClusterInfo::new(0x0202, "FanControl")),
+            );
         }
 
         status = status
@@ -191,13 +198,13 @@ impl EcosystemInfoDriver for ClusterReadinessBarrier {
             let matter = unsafe { &*matter_ptr };
             matter.with_state(|state| {
                 for fab in state.fabrics.iter() {
-                    status = status.with_fabric(FabricInfo {
-                        fab_idx: fab.fab_idx().get(),
-                        vendor_id: fab.vendor_id(),
-                        fabric_id: fab.fabric_id(),
-                        node_id: fab.node_id(),
-                        label: FabricLabel::from_str(fab.label()),
-                    });
+                    status = status.with_fabric(FabricInfo::new(
+                        fab.fab_idx().get(),
+                        fab.vendor_id(),
+                        fab.fabric_id(),
+                        fab.node_id(),
+                        FabricLabel::from_str(fab.label()),
+                    ));
                 }
             });
         }

@@ -1,6 +1,6 @@
 //! HVAC composition for the shared retained uptime logger.
 
-use edf_logger::UptimeLogger;
+use edf_logger::{LogTimestamp, UptimeLogger};
 
 /// Debug/Trace suppression remains a product-owned UART output policy.
 const SUPPRESSED_DEBUG_PREFIXES: &[&str] = &["rs_matter::transport::network::mdns", "trouble_host"];
@@ -23,14 +23,16 @@ pub fn get_buffered_logs(buf: &mut [u8]) -> usize {
     LOGGER.get_buffered_logs(buf)
 }
 
-fn uptime_millis() -> u64 {
+fn uptime_millis() -> LogTimestamp {
     #[cfg(target_arch = "riscv32")]
     {
-        embassy_time::Instant::now().as_millis()
+        LogTimestamp::Uptime {
+            ms: embassy_time::Instant::now().as_millis(),
+        }
     }
     #[cfg(not(target_arch = "riscv32"))]
     {
-        0
+        LogTimestamp::Uptime { ms: 0 }
     }
 }
 

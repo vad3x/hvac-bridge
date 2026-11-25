@@ -32,10 +32,10 @@ pub use config::{
     MAX_SUBSCRIPTION_INTERVAL_SECS, ON_OFF_ENDPOINT_ID, THERMOSTAT_ENDPOINT_ID, WIFI_KVS_RANGE,
 };
 #[cfg(target_arch = "riscv32")]
-pub use controller::{create_kv_blob_store, ConnectionMonitor};
+pub use controller::{create_kv_blob_store, ConnectionMonitor, MatterStackStorage};
 pub use controller::{
     has_active_controller_fabric, DeviceInfo, MatterController, MatterControllerConfig,
-    MatterPeripherals, PartitionedWifiStore, APPLE_HOME_HUB_VENDOR_ID, BUMP_SIZE, PID, VID,
+    MatterWirelessDriver, PartitionedWifiStore, APPLE_HOME_HUB_VENDOR_ID, BUMP_SIZE, PID, VID,
 };
 
 pub use fan_control::{HvacFanControl, HvacFanControlConfig};

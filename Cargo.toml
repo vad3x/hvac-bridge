@@ -43,6 +43,7 @@ futures = "=0.3.34"
 flate2 = "=1.1.10"
 serde_json = "=1.0.154"
 rs-matter = { version = "=0.4.1", default-features = false }
+rs-matter-embassy = { git = "https://github.com/sysgrok/rs-matter-embassy", rev = "0bf4ca5", default-features = false }
 esp-backtrace = "=0.20.0"
 esp-hal = "=1.2.2"
 esp-rtos = "=0.4.0"
@@ -52,10 +53,8 @@ esp-println = { version = "=0.18.0", default-features = false }
 esp-bootloader-esp-idf = "=0.6.0"
 esp-metadata-generated = "=0.5.3"
 esp-wifi-sys-esp32c6 = "=0.3.0"
-
-[patch.crates-io]
-rs-matter = { path = "../rs-matter/rs-matter" }
-rs-matter-stack = { path = "../rs-matter-stack" }
+heapless = "=0.9.3"
+rand_core = "0.9"
 
 [profile.dev]
 opt-level = "z"
@@ -68,3 +67,6 @@ debug = 1
 debug-assertions = false
 opt-level = "s"
 overflow-checks = false
+
+[patch.crates-io]
+rs-matter = { git = "https://github.com/project-chip/rs-matter" }

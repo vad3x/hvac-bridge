@@ -336,12 +336,9 @@ mod tests {
             available_ecosystems: &[] as &[EcosystemId],
             active_ecosystem: Some(
                 EcosystemStatus::new(EcosystemId::new("matter"), true).with_endpoint(
-                    EndpointInfo {
-                        id: 1,
-                        name: "HVAC\nzone",
-                        cluster: "thermo\\stat",
-                        ready: true,
-                    },
+                    EndpointInfo::new(1, "HVAC\nzone", 0x0072).with_cluster(
+                        hvac_core::domain::ecosystem::ClusterInfo::new(0x0201, "thermo\\stat"),
+                    ),
                 ),
             ),
             version: "v\"1",
@@ -357,7 +354,7 @@ mod tests {
             "HVAC\nzone"
         );
         assert_eq!(
-            value["active_ecosystem"]["endpoints"][0]["cluster"],
+            value["active_ecosystem"]["endpoints"][0]["clusters"][0]["name"],
             "thermo\\stat"
         );
         assert_eq!(value["version"], "v\"1");

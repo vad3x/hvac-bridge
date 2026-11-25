@@ -19,6 +19,7 @@ dummy-persist = []
 
 [dependencies]
 edf-logger = { workspace = true }
+edf-matter = { workspace = true }
 edf-ota = { workspace = true }
 hvac-core = { path = "../hvac-core" }
 hvac-adapter-http = { path = "../hvac-adapter-http" }
@@ -27,23 +28,26 @@ critical-section = { workspace = true }
 log = { workspace = true }
 embassy-executor = { workspace = true }
 embassy-futures = { workspace = true }
+embassy-net = { workspace = true, features = ["dhcpv4", "dhcpv4-hostname"] }
 embassy-sync = { workspace = true }
 embassy-time = { workspace = true, features = ["generic-queue-8"] }
+heapless = { workspace = true }
 portable-atomic = { workspace = true, features = ["critical-section"] }
 static_cell = { workspace = true }
 
-[target.'cfg(target_arch = "riscv32")'.dependencies]
+[target.'cfg(target_os = "none")'.dependencies]
 hvac-adapter-gpio = { path = "../hvac-adapter-gpio" }
 hvac-adapter-matter = { path = "../hvac-adapter-matter" }
 hvac-adapter-cn105 = { path = "../hvac-adapter-cn105" }
 esp-backtrace = { workspace = true, features = ["panic-handler", "println", "custom-halt", "esp32c6"] }
 esp-hal = { workspace = true, features = ["log-04", "unstable", "exception-handler", "esp32c6"] }
+esp-radio = { workspace = true, features = ["ble", "coex", "log-04", "unstable", "esp32c6"] }
 esp-rtos = { workspace = true, features = ["esp-radio", "embassy", "esp32c6"] }
 esp-alloc = { workspace = true }
 esp-println = { workspace = true, default-features = false, features = ["uart", "log-04", "esp32c6"] }
 esp-bootloader-esp-idf = { workspace = true, features = ["log-04", "esp32c6"] }
 esp-metadata-generated = { workspace = true, features = ["esp32c6"] }
-rs-matter-embassy = { path = "../../../rs-matter-embassy/rs-matter-embassy", default-features = false, features = ["esp", "trouble", "embassy-net", "dhcpv4-hostname", "log", "rustcrypto", "kv-blob-store-8192", "mld-v1-compat", "nd-learn-from-frames"] }
+rs-matter-embassy = { workspace = true, features = ["esp", "trouble", "embassy-net", "enet-extra-sockets-4", "log", "rustcrypto", "kv-blob-store-8192", "max-im-buffers-4"] }
 esp-wifi-sys-esp32c6 = { workspace = true }
 
 [dev-dependencies]

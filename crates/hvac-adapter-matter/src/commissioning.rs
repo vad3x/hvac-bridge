@@ -6,6 +6,7 @@
 use rs_matter::BasicCommData;
 
 pub use edf_matter::identity::{DeviceIdentity, IdentityError, IdentityParams};
+pub use hvac_core::domain::ecosystem::{select_wireless_boot_mode, WirelessBootMode};
 
 /// HVAC serial-number prefix.
 pub const SERIAL_PREFIX: &str = "HV";

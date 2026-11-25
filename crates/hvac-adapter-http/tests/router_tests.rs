@@ -432,38 +432,29 @@ fn test_format_status_json_with_multiple_fabrics_and_endpoints() {
         .with_property("on_off_endpoint", EcosystemValue::Int(1))
         .with_property("fan_subscribed", EcosystemValue::Bool(false))
         .with_property("fan_endpoint", EcosystemValue::Int(2))
-        .with_endpoint(EndpointInfo {
-            id: 1,
-            name: "Thermostat",
-            cluster: "Thermostat",
-            ready: true,
-        })
-        .with_endpoint(EndpointInfo {
-            id: 1,
-            name: "Power",
-            cluster: "OnOff",
-            ready: true,
-        })
-        .with_endpoint(EndpointInfo {
-            id: 2,
-            name: "Fan & Vane",
-            cluster: "FanControl",
-            ready: false,
-        })
-        .with_fabric(FabricInfo {
-            fab_idx: 1,
-            vendor_id: 4996,
-            fabric_id: 0x1B8246E1309A4D12,
-            node_id: 0x0000000000000002,
-            label: FabricLabel::from_str("Living Room HomePod"),
-        })
-        .with_fabric(FabricInfo {
-            fab_idx: 2,
-            vendor_id: 4877,
-            fabric_id: 0x4F92A0019C21EE08,
-            node_id: 0x0000000000000005,
-            label: FabricLabel::from_str("Home Assistant Core"),
-        });
+        .with_endpoint(EndpointInfo::new(1, "Thermostat", 0x0072).with_cluster(
+            hvac_core::domain::ecosystem::ClusterInfo::new(0x0201, "Thermostat"),
+        ))
+        .with_endpoint(EndpointInfo::new(1, "Power", 0x0072).with_cluster(
+            hvac_core::domain::ecosystem::ClusterInfo::new(0x0006, "OnOff"),
+        ))
+        .with_endpoint(EndpointInfo::new(2, "Fan & Vane", 0x002B).with_cluster(
+            hvac_core::domain::ecosystem::ClusterInfo::new(0x0202, "FanControl"),
+        ))
+        .with_fabric(FabricInfo::new(
+            1,
+            4996,
+            0x1B8246E1309A4D12,
+            0x0000000000000002,
+            FabricLabel::from_str("Living Room HomePod"),
+        ))
+        .with_fabric(FabricInfo::new(
+            2,
+            4877,
+            0x4F92A0019C21EE08,
+            0x0000000000000005,
+            FabricLabel::from_str("Home Assistant Core"),
+        ));
 
     let diag = SystemDiagnostics {
         device_type: "hvac_bridge",
@@ -528,12 +519,9 @@ fn test_format_status_json_with_multiple_fabrics_and_endpoints() {
     assert_eq!(val["active_ecosystem"]["properties"]["fan_endpoint"], 2);
     assert_eq!(endpoints.as_array().unwrap().len(), 3);
     assert_eq!(endpoints[0]["name"], "Thermostat");
-    assert_eq!(endpoints[0]["cluster"], "Thermostat");
-    assert_eq!(endpoints[0]["ready"], true);
+    assert_eq!(endpoints[0]["clusters"][0]["name"], "Thermostat");
     assert_eq!(endpoints[1]["name"], "Power");
-    assert_eq!(endpoints[1]["cluster"], "OnOff");
-    assert_eq!(endpoints[1]["ready"], true);
+    assert_eq!(endpoints[1]["clusters"][0]["name"], "OnOff");
     assert_eq!(endpoints[2]["name"], "Fan & Vane");
-    assert_eq!(endpoints[2]["cluster"], "FanControl");
-    assert_eq!(endpoints[2]["ready"], false);
+    assert_eq!(endpoints[2]["clusters"][0]["name"], "FanControl");
 }
