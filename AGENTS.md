@@ -91,6 +91,18 @@ hvac-bridge/
 
 ## Build, Test & Flash
 
+### Semantic Versioning & Releases
+
+Firmware versions (`SW_VER_STR` and Matter `SW_VER`) are derived automatically at build time by `edf-build` from Git tags and Conventional Commits (`git-conventional`):
+
+- **Base tag**: Nearest reachable `vX.Y.Z` tag (falls back to `CARGO_PKG_VERSION` if untagged).
+- **Automatic replay (`tag..HEAD`)**:
+  - `BREAKING CHANGE:` or `<type>!:` → bumps `MAJOR`, resets `MINOR=0, PATCH=0, N=0`
+  - `feat:` → bumps `MINOR`, resets `PATCH=0, N=0`
+  - `fix:`, `perf:`, `refactor:` → bumps `PATCH`, resets `N=0`
+  - `chore:`, `docs:`, `style:`, `test:`, `ci:`, `build:` (and non-conventional commits) → keeps `X.Y.Z`, increments `N`
+- **Workflow**: Do not manually edit `Cargo.toml` versions for releases. Commit with Conventional Commits on a clean tree before building/pushing OTA; use `git tag -a vX.Y.Z -m "Release vX.Y.Z"` only when checkpointing a milestone.
+
 ```bash
 # Run host-capable tests on macOS without hardware
 mise exec -- cargo test -p hvac-core -p hvac-adapter-cn105 -p hvac-adapter-gpio -p hvac-adapter-matter -p hvac-adapter-http -p hvac-pairing-tool --target x86_64-apple-darwin
