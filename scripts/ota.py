@@ -448,10 +448,10 @@ def normalize_mac(mac: str) -> str:
     return cleaned
 
 
-def build_deploy_tag_name(mac: str, ip: str, version_ref: str) -> str:
+def build_deploy_tag_name(mac: str, ip: str) -> str:
     mac_slug = normalize_mac(mac)
     device_slug = mac_slug if mac_slug != "unknown" else ip.replace(".", "-")
-    return f"deploy/{device_slug}/{version_ref}"
+    return f"deploy/{device_slug}"
 
 
 def resolve_git_version_ref(repo_dir: Path) -> Optional[str]:
@@ -466,10 +466,8 @@ def resolve_git_version_ref(repo_dir: Path) -> Optional[str]:
 
 
 def tag_deployed_device(repo_dir: Path, device: DiscoveredDevice) -> Optional[str]:
-    version_ref = resolve_git_version_ref(repo_dir)
-    if not version_ref:
-        return None
-    tag_name = build_deploy_tag_name(device.mac, device.ip, version_ref)
+    version_ref = resolve_git_version_ref(repo_dir) or "unknown"
+    tag_name = build_deploy_tag_name(device.mac, device.ip)
     msg = f"Deployed {version_ref} to {device.name} ({device.mac}) at {device.ip}"
     res = subprocess.run(
         ["git", "tag", "-f", "-a", tag_name, "-m", msg],
@@ -526,7 +524,7 @@ def main():
     parser.add_argument(
         "--no-tag",
         action="store_true",
-        help="Skip creating a deploy/<mac>/<version> git tag",
+        help="Skip creating a deploy/<mac> git tag",
     )
 
     args = parser.parse_args()
