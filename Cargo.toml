@@ -17,6 +17,7 @@ resolver = "2"
 
 [workspace.dependencies]
 edf-core = { path = "../embedded-device-foundation/crates/edf-core" }
+edf-diag = { path = "../embedded-device-foundation/crates/edf-diag", default-features = false }
 edf-build = { path = "../embedded-device-foundation/crates/edf-build" }
 edf-gpio = { path = "../embedded-device-foundation/crates/edf-gpio" }
 edf-http-diagnostics = { path = "../embedded-device-foundation/crates/edf-http-diagnostics", default-features = false }

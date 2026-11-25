@@ -41,8 +41,24 @@ mod firmware {
 
     use hvac_firmware::hardware_info::FirmwareHardwareInfo;
     use hvac_firmware::platform::{self, ActivePlatform, PlatformDriver};
-    use hvac_firmware::reset::FirmwareResetDriver;
+    use hvac_firmware::reset::{
+        clear_persisted_last_failure, read_last_failure_bytes, FirmwareResetDriver,
+        HvacFailureStore,
+    };
     use hvac_firmware::{config, utils, version};
+
+    #[derive(Clone, Copy)]
+    struct HvacDiagContext;
+
+    impl edf_diag::DiagContext for HvacDiagContext {
+        fn free_heap_bytes(&self) -> usize {
+            platform::free_heap_bytes()
+        }
+
+        fn log_tail(&self, buf: &mut [u8]) -> usize {
+            utils::uptime_logger::get_buffered_logs(buf)
+        }
+    }
 
     esp_bootloader_esp_idf::esp_app_desc!(
         version::SW_VER_STR,
@@ -57,10 +73,10 @@ mod firmware {
     );
 
     /// Called by `esp-backtrace` after printing the backtrace on panic.
-    /// Triggers a software reset so the device recovers automatically.
+    /// Persists failure context to flash and triggers a software reset.
     #[unsafe(no_mangle)]
     pub fn custom_halt() -> ! {
-        ActivePlatform::software_reset();
+        edf_diag::persist_panic_and_reset(&HvacFailureStore, &HvacDiagContext);
     }
 
     #[esp_rtos::main]
@@ -79,6 +95,8 @@ mod firmware {
         );
 
         let (_platform, drivers) = ActivePlatform::init();
+        let has_last_failure =
+            edf_diag::record_boot_diagnostics(&HvacFailureStore, &HvacDiagContext);
 
         info!("Hardware initialized");
 
@@ -216,12 +234,28 @@ mod firmware {
                 Some(state_sender),
                 utils::uptime_logger::get_buffered_logs,
                 http_config,
-            );
+            )
+            .with_last_failure_handlers(read_last_failure_bytes, clear_persisted_last_failure);
             http_server.run().await;
         };
 
+        let diag_future = edf_diag::run_diag_monitor(
+            hw.timg0_wdt,
+            hw.enet_stack,
+            &HvacFailureStore,
+            &HvacDiagContext,
+            has_last_failure,
+        );
+
         info!("Matter Controller Running");
 
-        embassy_futures::join::join4(app_future, matter_future, led_future, http_future).await;
+        embassy_futures::join::join5(
+            app_future,
+            matter_future,
+            led_future,
+            http_future,
+            diag_future,
+        )
+        .await;
     }
 }

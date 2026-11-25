@@ -57,6 +57,8 @@ pub struct HttpServer<
     reset_driver: Option<&'a R>,
     state_sender: Option<SystemStateSender<'a>>,
     log_provider: fn(&mut [u8]) -> usize,
+    last_failure_provider: Option<fn(&mut [u8]) -> usize>,
+    clear_last_failure: Option<fn()>,
     config: HttpServerConfig,
 }
 
@@ -80,6 +82,8 @@ impl<'a, H: HardwareInfoDriver, E: EcosystemInfoDriver, O: OtaFlashDriver, T: Ec
             reset_driver: None,
             state_sender: None,
             log_provider,
+            last_failure_provider: None,
+            clear_last_failure: None,
             config,
         }
     }
@@ -113,6 +117,8 @@ impl<
             reset_driver: Some(reset_driver),
             state_sender,
             log_provider,
+            last_failure_provider: None,
+            clear_last_failure: None,
             config,
         }
     }
@@ -130,6 +136,8 @@ impl<
             reset_driver: Some(reset_driver),
             state_sender: self.state_sender,
             log_provider: self.log_provider,
+            last_failure_provider: self.last_failure_provider,
+            clear_last_failure: self.clear_last_failure,
             config: self.config,
         }
     }
@@ -137,6 +145,17 @@ impl<
     /// Attach a system state sender for broadcasting lifecycle transitions (e.g. Updating).
     pub fn with_state_sender(mut self, state_sender: SystemStateSender<'a>) -> Self {
         self.state_sender = Some(state_sender);
+        self
+    }
+
+    /// Attach handlers for reading and clearing the persisted last-failure summary.
+    pub fn with_last_failure_handlers(
+        mut self,
+        provider: fn(&mut [u8]) -> usize,
+        clear: fn(),
+    ) -> Self {
+        self.last_failure_provider = Some(provider);
+        self.clear_last_failure = Some(clear);
         self
     }
 
@@ -216,6 +235,39 @@ impl<
                     .await
                     .map_err(|_| ())?;
                 stream.write_all(response.body).await.map_err(|_| ())?;
+                stream.flush().await.map_err(|_| ())?;
+                Ok(())
+            }
+            Route::LastFailure => {
+                let mut body = [0u8; 512];
+                let len = if let Some(provider) = self.last_failure_provider {
+                    provider(&mut body).min(body.len())
+                } else {
+                    0
+                };
+                let mut header_buf = [0u8; 160];
+                let h_len = write_header(
+                    &mut header_buf,
+                    "200 OK",
+                    "text/plain; charset=utf-8",
+                    None,
+                    len,
+                )?;
+                stream
+                    .write_all(&header_buf[..h_len])
+                    .await
+                    .map_err(|_| ())?;
+                if len > 0 {
+                    stream.write_all(&body[..len]).await.map_err(|_| ())?;
+                }
+                stream.flush().await.map_err(|_| ())?;
+                Ok(())
+            }
+            Route::ActionClearFailure => {
+                if let Some(clear) = self.clear_last_failure {
+                    clear();
+                }
+                stream.write_all(HTTP_200_JSON_OK).await.map_err(|_| ())?;
                 stream.flush().await.map_err(|_| ())?;
                 Ok(())
             }

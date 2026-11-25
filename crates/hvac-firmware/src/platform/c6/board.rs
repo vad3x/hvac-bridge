@@ -30,6 +30,7 @@ pub struct BoardHardware {
     pub indicator: &'static GpioLedDriver,
     pub boot_button: GpioBootButtonDriver,
     pub ota_driver: FlashOtaDriver,
+    pub timg0_wdt: esp_hal::timer::timg::Wdt<esp_hal::peripherals::TIMG0<'static>>,
     _trng_source: esp_hal::rng::TrngSource<'static>,
 }
 
@@ -71,6 +72,7 @@ pub fn wire_board(peripherals: C6Peripherals, hostname: &str) -> BoardHardware {
         indicator,
         boot_button,
         ota_driver,
+        timg0_wdt: peripherals.timg0_wdt,
         _trng_source: trng_source,
     }
 }

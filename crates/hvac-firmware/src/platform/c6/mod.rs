@@ -23,6 +23,7 @@ mod target_init {
         pub GPIO15: esp_hal::peripherals::GPIO15<'static>,
         pub GPIO18: esp_hal::peripherals::GPIO18<'static>,
         pub GPIO19: esp_hal::peripherals::GPIO19<'static>,
+        pub timg0_wdt: esp_hal::timer::timg::Wdt<esp_hal::peripherals::TIMG0<'static>>,
     }
 
     impl PlatformDriver for C6Platform {
@@ -45,6 +46,7 @@ mod target_init {
                     GPIO15: peripherals.GPIO15,
                     GPIO18: peripherals.GPIO18,
                     GPIO19: peripherals.GPIO19,
+                    timg0_wdt: timg0.wdt,
                 },
             };
 

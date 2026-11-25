@@ -10,8 +10,9 @@ const MOCK_STATUS: SystemDiagnostics = {
   mac: '98:A3:16:A6:78:44',
   active_slot: 'ota_1',
   slot_valid: true,
-  free_heap_bytes: 184320,
-  total_heap_bytes: 327680,
+  memory: {
+    internal: { free_bytes: 184320, total_bytes: 327680 },
+  },
   available_ecosystems: ['matter'],
   active_ecosystem: {
     type: 'matter',
@@ -31,9 +32,19 @@ const MOCK_STATUS: SystemDiagnostics = {
       },
     ],
     endpoints: [
-      { id: 1, name: 'Thermostat', cluster: 'Thermostat', ready: true },
-      { id: 1, name: 'Power', cluster: 'OnOff', ready: true },
-      { id: 1, name: 'Fan & Vane', cluster: 'FanControl', ready: true },
+      {
+        id: 1,
+        name: 'Thermostat',
+        device_type: '0x0072',
+        clusters: [{ id: '0x0201', name: 'Thermostat' }],
+      },
+      { id: 1, name: 'Power', device_type: '0x0072', clusters: [{ id: '0x0006', name: 'OnOff' }] },
+      {
+        id: 1,
+        name: 'Fan & Vane',
+        device_type: '0x0072',
+        clusters: [{ id: '0x0202', name: 'FanControl' }],
+      },
     ],
   },
   hvac: {
@@ -148,5 +159,20 @@ export async function factoryReset(): Promise<void> {
   const res = await fetch('/api/action/reset/factory', { method: 'POST' });
   if (!res.ok) {
     throw new Error(`Factory reset failed: HTTP ${res.status}`);
+  }
+}
+
+export async function fetchLastFailure(): Promise<string> {
+  const res = await fetch('/api/last-failure');
+  if (!res.ok) {
+    throw new Error(`Failed to fetch last failure: HTTP ${res.status}`);
+  }
+  return (await res.text()).trim();
+}
+
+export async function clearLastFailure(): Promise<void> {
+  const res = await fetch('/api/action/clear-failure', { method: 'POST' });
+  if (!res.ok) {
+    throw new Error(`Failed to clear failure: HTTP ${res.status}`);
   }
 }

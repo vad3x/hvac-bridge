@@ -35,10 +35,12 @@ pub enum Route {
     Dashboard,
     Status,
     Logs,
+    LastFailure,
     ActionHvac(HvacPatch),
     ActionResetMatter,
     ActionResetFactory,
     ActionReboot,
+    ActionClearFailure,
     OtaFlash,
     NotFound,
 }
@@ -60,6 +62,12 @@ pub fn parse_route(request_line: &str) -> Route {
         None => (raw_uri, None),
     };
 
+    if method == "GET" && path == "/api/last-failure" {
+        return Route::LastFailure;
+    }
+    if method == "POST" && path == "/api/action/clear-failure" {
+        return Route::ActionClearFailure;
+    }
     if method == "POST" && path == "/api/action/hvac" {
         let patch = match query {
             Some(q) => parse_hvac_patch_query(q),

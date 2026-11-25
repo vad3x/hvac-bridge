@@ -18,6 +18,7 @@ test = false
 dummy-persist = []
 
 [dependencies]
+edf-diag = { workspace = true }
 edf-logger = { workspace = true }
 edf-matter = { workspace = true }
 edf-ota = { workspace = true }
@@ -36,6 +37,7 @@ portable-atomic = { workspace = true, features = ["critical-section"] }
 static_cell = { workspace = true }
 
 [target.'cfg(target_os = "none")'.dependencies]
+edf-diag = { workspace = true, features = ["esp32c6"] }
 hvac-adapter-gpio = { path = "../hvac-adapter-gpio" }
 hvac-adapter-matter = { path = "../hvac-adapter-matter" }
 hvac-adapter-cn105 = { path = "../hvac-adapter-cn105" }
