@@ -49,7 +49,7 @@ export function createHvacStore() {
 
   // Reconciled HVAC state merging physical telemetry with active optimistic intents
   const hvac = createMemo<HvacTelemetry | undefined>(() => {
-    const raw = store.status?.hvac;
+    const raw = store.status?.device.state;
     if (!raw) return undefined;
 
     const currentIntents = intents();

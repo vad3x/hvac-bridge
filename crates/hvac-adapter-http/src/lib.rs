@@ -13,7 +13,10 @@ pub mod router;
 pub mod server;
 
 pub use config::HttpServerConfig;
-pub use router::{format_status_json, parse_hvac_patch_query, parse_route, Route};
+pub use edf_http_diagnostics::{
+    CpuCoreLoad, CpuSnapshot, MemoryRegion, MemorySnapshot, MAX_CPU_CORES,
+};
+pub use router::{format_status_json, parse_hvac_patch_query, parse_route, HvacStatusDto, Route};
 pub use server::HttpServer;
 
 /// Pre-gzipped single-page dashboard application compiled into the binary.

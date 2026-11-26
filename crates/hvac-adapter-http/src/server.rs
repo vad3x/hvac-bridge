@@ -4,7 +4,9 @@
 //! and REST API endpoints for telemetry, domain actions, and firmware OTA flashing.
 
 use core::fmt::Write;
-use edf_http_diagnostics::{handle_diagnostic_route, DiagnosticRoute};
+use edf_http_diagnostics::{
+    handle_diagnostic_route, CpuSnapshot, DiagnosticRoute, MemoryRegion, MemorySnapshot,
+};
 use edf_http_ota::{
     complete_ota_response, handle_ota_flash, OtaPolicy, PrefixedStream, MAX_CONTENT_LENGTH,
     MIN_CONTENT_LENGTH,
@@ -27,7 +29,7 @@ use crate::config::{
     TCP_TX_BUFFER_SIZE,
 };
 use crate::router::{
-    parse_route, shared_snapshot, BufferWriter, Route, HTTP_200_JSON_OK, HTTP_400_BAD_REQUEST,
+    parse_route, status_diagnostics, BufferWriter, Route, HTTP_200_JSON_OK, HTTP_400_BAD_REQUEST,
     HTTP_404_NOT_FOUND,
 };
 use crate::DASHBOARD_HTML_GZ;
@@ -59,6 +61,8 @@ pub struct HttpServer<
     log_provider: fn(&mut [u8]) -> usize,
     last_failure_provider: Option<fn(&mut [u8]) -> usize>,
     clear_last_failure: Option<fn()>,
+    memory_info: Option<fn() -> MemorySnapshot>,
+    cpu_info: Option<fn() -> CpuSnapshot>,
     config: HttpServerConfig,
 }
 
@@ -84,6 +88,8 @@ impl<'a, H: HardwareInfoDriver, E: EcosystemInfoDriver, O: OtaFlashDriver, T: Ec
             log_provider,
             last_failure_provider: None,
             clear_last_failure: None,
+            memory_info: None,
+            cpu_info: None,
             config,
         }
     }
@@ -119,6 +125,8 @@ impl<
             log_provider,
             last_failure_provider: None,
             clear_last_failure: None,
+            memory_info: None,
+            cpu_info: None,
             config,
         }
     }
@@ -138,6 +146,8 @@ impl<
             log_provider: self.log_provider,
             last_failure_provider: self.last_failure_provider,
             clear_last_failure: self.clear_last_failure,
+            memory_info: self.memory_info,
+            cpu_info: self.cpu_info,
             config: self.config,
         }
     }
@@ -156,6 +166,18 @@ impl<
     ) -> Self {
         self.last_failure_provider = Some(provider);
         self.clear_last_failure = Some(clear);
+        self
+    }
+
+    /// Attach a provider for detailed memory pool telemetry (`internal` and optional `psram`).
+    pub fn with_memory_info_provider(mut self, provider: fn() -> MemorySnapshot) -> Self {
+        self.memory_info = Some(provider);
+        self
+    }
+
+    /// Attach a provider for per-core CPU utilization telemetry.
+    pub fn with_cpu_info_provider(mut self, provider: fn() -> CpuSnapshot) -> Self {
+        self.cpu_info = Some(provider);
         self
     }
 
@@ -201,17 +223,38 @@ impl<
                     Route::Logs => DiagnosticRoute::Logs,
                     _ => return Err(()),
                 };
+                const SCRATCH_SIZE: usize = if JSON_BUFFER_SIZE > LOG_BUFFER_SIZE {
+                    JSON_BUFFER_SIZE
+                } else {
+                    LOG_BUFFER_SIZE
+                };
                 let diag = self.diagnostics.snapshot();
-                let shared = shared_snapshot(&diag);
-                let mut scratch = [0u8; LOG_BUFFER_SIZE];
+                let status_diag = status_diagnostics(&diag);
+                let memory =
+                    self.memory_info
+                        .map(|provider| provider())
+                        .unwrap_or(MemorySnapshot {
+                            internal: MemoryRegion {
+                                free_bytes: diag.free_heap_bytes,
+                                total_bytes: diag.total_heap_bytes,
+                            },
+                            psram: None,
+                        });
+                let cpu = self
+                    .cpu_info
+                    .map(|provider| provider())
+                    .unwrap_or_else(|| CpuSnapshot::from_cores(&[]));
+                let mut scratch = [0u8; SCRATCH_SIZE];
                 let scratch = if route == Route::Status {
                     &mut scratch[..JSON_BUFFER_SIZE]
                 } else {
-                    &mut scratch[..]
+                    &mut scratch[..LOG_BUFFER_SIZE]
                 };
                 let response = handle_diagnostic_route(
                     diagnostic_route,
-                    &shared,
+                    &status_diag,
+                    memory,
+                    cpu,
                     DASHBOARD_HTML_GZ,
                     self.log_provider,
                     scratch,

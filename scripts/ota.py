@@ -109,6 +109,31 @@ def check_dependencies(require_zeroconf: bool = True) -> None:
         sys.exit(1)
 
 
+def is_hvac_status_payload(data: object) -> bool:
+    """Return True if parsed JSON matches the five-bucket HVAC Bridge /api/status schema."""
+    return (
+        isinstance(data, dict)
+        and isinstance(data.get("device"), dict)
+        and data["device"].get("type") == "hvac_bridge"
+    )
+
+
+def extract_device_telemetry(status: Optional[Dict]) -> Tuple[str, str, str]:
+    """Extract (sw_ver, slot, mac) from a five-bucket /api/status payload."""
+    if not isinstance(status, dict):
+        return ("unknown", "unknown", "unknown")
+    firmware = status.get("firmware")
+    network = status.get("network")
+    sw_ver = firmware.get("version") if isinstance(firmware, dict) else None
+    slot = firmware.get("active_slot") if isinstance(firmware, dict) else None
+    mac = network.get("mac") if isinstance(network, dict) else None
+    return (
+        sw_ver if isinstance(sw_ver, str) and sw_ver else "unknown",
+        slot if isinstance(slot, str) and slot else "unknown",
+        mac if isinstance(mac, str) and mac else "unknown",
+    )
+
+
 def probe_hvac_status(ip: str, port: int = 8080, timeout: float = 1.5) -> Optional[Dict]:
     """Probe an IP on port 8080 to check if it is an HVAC Bridge running the HTTP server."""
     try:
@@ -117,12 +142,8 @@ def probe_hvac_status(ip: str, port: int = 8080, timeout: float = 1.5) -> Option
         res = conn.getresponse()
         if res.status == 200:
             data = json.loads(res.read().decode())
-            if isinstance(data, dict):
-                dev_type = data.get("device_type")
-                if dev_type == "hvac_bridge":
-                    return data
-                if dev_type is None and "hvac" in data and "active_slot" in data and "mac" in data:
-                    return data
+            if is_hvac_status_payload(data):
+                return data
         conn.close()
     except Exception:
         pass
@@ -167,9 +188,7 @@ def discover_devices(timeout: float = 3.5, port: int = 8080) -> List[DiscoveredD
         # Probe HTTP /api/status on port 8080 to verify device identity and read live telemetry
         status = probe_hvac_status(ip, port=port, timeout=1.5)
         if status:
-            mac = status.get("mac") or "unknown"
-            sw_ver = status.get("version") or "unknown"
-            slot = status.get("active_slot") or "unknown"
+            sw_ver, slot, mac = extract_device_telemetry(status)
             return DiscoveredDevice(
                 name="CN105 HVAC Bridge",
                 hostname=hostname,
@@ -586,15 +605,16 @@ def main():
                 try:
                     resolved_ip = socket.gethostbyname(hostname)
                     status = probe_hvac_status(resolved_ip, port=args.port, timeout=1.0)
+                    sw_ver, slot, mac = extract_device_telemetry(status)
                     targets = [
                         DiscoveredDevice(
                             name="CN105 HVAC Bridge" if status else f"Hostname Target ({hostname})",
                             hostname=hostname,
                             ip=resolved_ip,
                             port=args.port,
-                            sw_ver=status.get("version") if status else "unknown",
-                            slot=status.get("active_slot") if status else "unknown",
-                            mac=status.get("mac") if status else "unknown",
+                            sw_ver=sw_ver,
+                            slot=slot,
+                            mac=mac,
                         )
                     ]
                 except socket.gaierror:
@@ -630,8 +650,9 @@ def main():
 
         if normalize_mac(dev.mac) == "unknown":
             status = probe_hvac_status(dev.ip, port=dev.port, timeout=1.5)
-            if status and status.get("mac"):
-                dev.mac = status["mac"]
+            _, _, mac = extract_device_telemetry(status)
+            if mac != "unknown":
+                dev.mac = mac
 
         ok = push_ota_to_device(
             device=dev,

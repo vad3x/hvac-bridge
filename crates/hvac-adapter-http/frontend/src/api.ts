@@ -1,67 +1,87 @@
 import type { HvacCommandParams, SystemDiagnostics } from './types';
 
-const MOCK_STATUS: SystemDiagnostics = {
-  device_type: 'hvac_bridge',
-  state: 'Running',
-  uptime_sec: 3642,
-  wifi_ssid: 'Home_IoT_5G',
-  wifi_rssi_dbm: -58,
-  ip: '192.168.1.150',
-  mac: '98:A3:16:A6:78:44',
-  active_slot: 'ota_1',
-  slot_valid: true,
-  memory: {
-    internal: { free_bytes: 184320, total_bytes: 327680 },
-  },
-  available_ecosystems: ['matter'],
-  active_ecosystem: {
-    type: 'matter',
-    paired: true,
-    properties: {
-      thermostat_subscribed: true,
-      on_off_subscribed: true,
-      fan_subscribed: true,
+export const MOCK_STATUS: SystemDiagnostics = {
+  system: {
+    status: 'Operational',
+    uptime_sec: 3642,
+    memory: {
+      internal: { free_bytes: 184320, total_bytes: 327680 },
+      psram: null,
     },
-    fabrics: [
-      {
-        fab_idx: 1,
-        vendor_id: 0x1384,
-        fabric_id: '0x1B8246E1309A4D12',
-        node_id: '0x0000000000000002',
-        label: 'Living Room HomePod',
-      },
-    ],
-    endpoints: [
-      {
-        id: 1,
-        name: 'Thermostat',
-        device_type: '0x0072',
-        clusters: [{ id: '0x0201', name: 'Thermostat' }],
-      },
-      { id: 1, name: 'Power', device_type: '0x0072', clusters: [{ id: '0x0006', name: 'OnOff' }] },
-      {
-        id: 1,
-        name: 'Fan & Vane',
-        device_type: '0x0072',
-        clusters: [{ id: '0x0202', name: 'FanControl' }],
-      },
-    ],
+    cpu: {
+      core_0: { load_pct: 12 },
+    },
   },
-  hvac: {
-    connected: true,
-    power: true,
-    mode: 'cool',
-    target_temp_c: '22.0',
-    room_temp_c: '23.5',
-    fan_speed: 'auto',
-    vane_vertical: 'auto',
-    vane_horizontal: 'center',
-    operating: false,
-    compressor_freq_hz: 0,
+  network: {
+    ssid: 'Home_IoT_5G',
+    rssi_dbm: -58,
+    ip: '192.168.1.150',
+    mac: '98:A3:16:A6:78:44',
   },
-  version: '0.1.0',
-  git_commit: 'a1b2c3d',
-  build_date: '2026-10-17',
+  firmware: {
+    version: '0.1.0',
+    git_commit: 'a1b2c3d',
+    build_date: '2026-10-17',
+    active_slot: 'ota_1',
+    slot_valid: true,
+  },
+  ecosystems: {
+    available: ['matter'],
+    active: {
+      type: 'matter',
+      paired: true,
+      properties: {
+        thermostat_subscribed: true,
+        on_off_subscribed: true,
+        fan_subscribed: true,
+      },
+      fabrics: [
+        {
+          fab_idx: 1,
+          vendor_id: 0x1384,
+          fabric_id: '0x1B8246E1309A4D12',
+          node_id: '0x0000000000000002',
+          label: 'Living Room HomePod',
+        },
+      ],
+      endpoints: [
+        {
+          id: 1,
+          name: 'Thermostat',
+          device_type: '0x0072',
+          clusters: [{ id: '0x0201', name: 'Thermostat' }],
+        },
+        {
+          id: 1,
+          name: 'Power',
+          device_type: '0x0072',
+          clusters: [{ id: '0x0006', name: 'OnOff' }],
+        },
+        {
+          id: 1,
+          name: 'Fan & Vane',
+          device_type: '0x0072',
+          clusters: [{ id: '0x0202', name: 'FanControl' }],
+        },
+      ],
+    },
+  },
+  device: {
+    type: 'hvac_bridge',
+    state: {
+      connected: true,
+      power: true,
+      mode: 'cool',
+      target_temp_c: '22.0',
+      room_temp_c: '23.5',
+      fan_speed: 'auto',
+      vane_vertical: 'auto',
+      vane_horizontal: 'center',
+      wide_vane_adjustment: false,
+      operating: false,
+      compressor_freq_hz: 0,
+    },
+  },
 };
 
 export async function fetchStatus(): Promise<SystemDiagnostics> {
@@ -103,22 +123,22 @@ export async function sendHvacCommand(params: HvacCommandParams): Promise<void> 
     if (import.meta.env.DEV) {
       // In dev mode simulate state update
       if (params.power !== undefined) {
-        MOCK_STATUS.hvac.power = Boolean(params.power);
+        MOCK_STATUS.device.state.power = Boolean(params.power);
       }
       if (params.mode !== undefined) {
-        MOCK_STATUS.hvac.mode = params.mode;
+        MOCK_STATUS.device.state.mode = params.mode;
       }
       if (params.temp !== undefined) {
-        MOCK_STATUS.hvac.target_temp_c = (params.temp / 100).toFixed(1);
+        MOCK_STATUS.device.state.target_temp_c = (params.temp / 100).toFixed(1);
       }
       if (params.fan !== undefined) {
-        MOCK_STATUS.hvac.fan_speed = params.fan;
+        MOCK_STATUS.device.state.fan_speed = params.fan;
       }
       if (params.vane_v !== undefined) {
-        MOCK_STATUS.hvac.vane_vertical = params.vane_v;
+        MOCK_STATUS.device.state.vane_vertical = params.vane_v;
       }
       if (params.vane_h !== undefined) {
-        MOCK_STATUS.hvac.vane_horizontal = params.vane_h;
+        MOCK_STATUS.device.state.vane_horizontal = params.vane_h;
       }
       return;
     }

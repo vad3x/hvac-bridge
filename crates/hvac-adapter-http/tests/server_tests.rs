@@ -4,7 +4,10 @@
 
 use flate2::read::GzDecoder;
 use futures::executor::block_on;
-use hvac_adapter_http::{HttpServer, HttpServerConfig, DASHBOARD_HTML_GZ};
+use hvac_adapter_http::{
+    CpuCoreLoad, CpuSnapshot, HttpServer, HttpServerConfig, MemoryRegion, MemorySnapshot,
+    DASHBOARD_HTML_GZ,
+};
 use hvac_core::domain::diagnostics::WifiSsid;
 use hvac_core::domain::ecosystem::EcosystemId;
 use hvac_core::domain::hvac::{
@@ -15,7 +18,7 @@ use hvac_core::ports::diagnostics::HardwareInfoDriver;
 use hvac_core::ports::inbound::{CommandChannel, HvacControllerHandle};
 use hvac_core::ports::ota::{OtaDriverError, OtaFlashDriver, OtaStream};
 use hvac_core::service::DiagnosticsService;
-use serde_json::Value;
+use serde_json::{json, Value};
 use std::io::Read;
 use std::string::String;
 use std::vec::Vec;
@@ -235,6 +238,23 @@ fn test_get_dashboard_returns_gzipped_html() {
     assert!(html.contains("HVAC Bridge"));
 }
 
+fn mock_memory_info() -> MemorySnapshot {
+    MemorySnapshot {
+        internal: MemoryRegion {
+            free_bytes: 184_320,
+            total_bytes: 327_680,
+        },
+        psram: None,
+    }
+}
+
+fn mock_cpu_info() -> CpuSnapshot {
+    CpuSnapshot::from_cores(&[CpuCoreLoad {
+        id: 0,
+        load_pct: 17,
+    }])
+}
+
 #[test]
 fn test_get_status_returns_json_with_hvac_telemetry() {
     // Arrange
@@ -267,7 +287,9 @@ fn test_get_status_returns_json_with_hvac_telemetry() {
         &mut ota_driver,
         test_log_provider,
         HttpServerConfig::default(),
-    );
+    )
+    .with_memory_info_provider(mock_memory_info)
+    .with_cpu_info_provider(mock_cpu_info);
     let mut stream = MockStream::new(b"GET /api/status HTTP/1.1\r\n\r\n");
 
     // Act
@@ -283,19 +305,142 @@ fn test_get_status_returns_json_with_hvac_telemetry() {
         .find("\r\n\r\n")
         .expect("Missing header separator");
     let json_body = &response_str[header_end + 4..];
-    let val: Value = serde_json::from_str(json_body).expect("Invalid JSON");
-    assert_eq!(val["device_type"], "hvac_bridge");
-    assert_eq!(val["state"], "Operational");
-    assert_eq!(val["uptime_sec"], 1234);
-    assert_eq!(val["hvac"]["connected"], true);
-    assert_eq!(val["hvac"]["power"], true);
-    assert_eq!(val["hvac"]["mode"], "cool");
-    assert_eq!(val["hvac"]["target_temp_c"], "22.5");
-    assert_eq!(val["hvac"]["room_temp_c"], "23.0");
-    assert_eq!(val["hvac"]["vane_vertical"], "swing");
-    assert_eq!(val["hvac"]["vane_horizontal"], "center");
-    assert_eq!(val["hvac"]["wide_vane_adjustment"], true);
-    assert_eq!(val["hvac"]["compressor_freq_hz"], 38);
+    let actual: Value = serde_json::from_str(json_body).expect("Invalid JSON");
+    let expected = json!({
+        "system": {
+            "status": "Operational",
+            "uptime_sec": 1234,
+            "memory": {
+                "internal": {
+                    "free_bytes": 184_320,
+                    "total_bytes": 327_680
+                },
+                "psram": null
+            },
+            "cpu": {
+                "core_0": {
+                    "load_pct": 17
+                }
+            }
+        },
+        "network": {
+            "ssid": "TestNet",
+            "rssi_dbm": -55,
+            "ip": "192.168.1.142",
+            "mac": "AA:BB:CC:DD:EE:FF"
+        },
+        "firmware": {
+            "version": "1.2.3",
+            "git_commit": "deadbeef",
+            "build_date": "2026-10-17",
+            "active_slot": "ota_0",
+            "slot_valid": true
+        },
+        "ecosystems": {
+            "available": ["Matter"],
+            "active": null
+        },
+        "device": {
+            "type": "hvac_bridge",
+            "state": {
+                "connected": true,
+                "power": true,
+                "mode": "cool",
+                "target_temp_c": "22.5",
+                "room_temp_c": "23.0",
+                "fan_speed": "auto",
+                "vane_vertical": "swing",
+                "vane_horizontal": "center",
+                "wide_vane_adjustment": true,
+                "operating": true,
+                "compressor_freq_hz": 38
+            }
+        }
+    });
+    assert_eq!(actual, expected);
+}
+
+#[test]
+fn test_get_status_uses_fallback_memory_and_empty_cpu_without_providers() {
+    // Arrange
+    let cmd_channel = CommandChannel::new();
+    let hvac_handle = HvacControllerHandle::new(cmd_channel.sender());
+    let hardware = MockHardwareInfo;
+    let state_watch = SystemStateWatch::new();
+    state_watch.sender().send(SystemState::Operational);
+    let hvac_watch = HvacStateWatch::new();
+    const ECOSYSTEMS: &[EcosystemId] = &[EcosystemId::new("Matter")];
+    let diagnostics =
+        DiagnosticsService::with_ecosystem(&hardware, &(), ECOSYSTEMS, &state_watch, &hvac_watch);
+    let mut ota_driver = MockOtaFlashDriver::new(false);
+    let mut server = HttpServer::new_unbound(
+        hvac_handle,
+        &diagnostics,
+        &mut ota_driver,
+        test_log_provider,
+        HttpServerConfig::default(),
+    );
+    let mut stream = MockStream::new(b"GET /api/status HTTP/1.1\r\n\r\n");
+
+    // Act
+    let result = block_on(server.handle_request(&mut stream));
+
+    // Assert
+    assert!(result.is_ok());
+    let response_str = stream.written_str();
+    let header_end = response_str
+        .find("\r\n\r\n")
+        .expect("Missing header separator");
+    let json_body = &response_str[header_end + 4..];
+    let actual: Value = serde_json::from_str(json_body).expect("Invalid JSON");
+    let expected = json!({
+        "system": {
+            "status": "Operational",
+            "uptime_sec": 1234,
+            "memory": {
+                "internal": {
+                    "free_bytes": 120_000,
+                    "total_bytes": 320_000
+                },
+                "psram": null
+            },
+            "cpu": {}
+        },
+        "network": {
+            "ssid": "TestNet",
+            "rssi_dbm": -55,
+            "ip": "192.168.1.142",
+            "mac": "AA:BB:CC:DD:EE:FF"
+        },
+        "firmware": {
+            "version": "1.2.3",
+            "git_commit": "deadbeef",
+            "build_date": "2026-10-17",
+            "active_slot": "ota_0",
+            "slot_valid": true
+        },
+        "ecosystems": {
+            "available": ["Matter"],
+            "active": null
+        },
+        "device": {
+            "type": "hvac_bridge",
+            "state": {
+                "connected": false,
+                "power": false,
+                "mode": "auto",
+                "target_temp_c": "22.0",
+                "room_temp_c": null,
+                "fan_speed": "auto",
+                "vane_vertical": "auto",
+                "vane_horizontal": "auto",
+                "wide_vane_adjustment": false,
+                "operating": false,
+                "compressor_freq_hz": null
+            }
+        }
+    });
+    assert_eq!(actual, expected);
 }
 
 #[test]

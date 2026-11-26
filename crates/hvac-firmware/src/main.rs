@@ -39,6 +39,7 @@ mod firmware {
         MatterController, MatterControllerConfig, MatterHvacReporter,
     };
 
+    use hvac_firmware::cpu_load;
     use hvac_firmware::hardware_info::FirmwareHardwareInfo;
     use hvac_firmware::platform::{self, ActivePlatform, PlatformDriver};
     use hvac_firmware::reset::{
@@ -80,7 +81,7 @@ mod firmware {
     }
 
     #[esp_rtos::main]
-    async fn main(_spawner: Spawner) {
+    async fn main(spawner: Spawner) {
         if let Err(error) = utils::uptime_logger::init(log::LevelFilter::Info) {
             esp_println::println!("Failed to initialize uptime logger: {error:?}");
             custom_halt();
@@ -99,6 +100,9 @@ mod firmware {
             edf_diag::record_boot_diagnostics(&HvacFailureStore, &HvacDiagContext);
 
         info!("Hardware initialized");
+
+        spawner
+            .spawn(cpu_load::sample_core_load().expect("Failed to create Core 0 CPU load sampler"));
 
         // ====================================================================
         // Channels and synchronization primitives
@@ -235,6 +239,8 @@ mod firmware {
                 utils::uptime_logger::get_buffered_logs,
                 http_config,
             )
+            .with_memory_info_provider(FirmwareHardwareInfo::memory_info)
+            .with_cpu_info_provider(cpu_load::cpu_info)
             .with_last_failure_handlers(read_last_failure_bytes, clear_persisted_last_failure);
             http_server.run().await;
         };

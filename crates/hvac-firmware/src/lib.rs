@@ -8,6 +8,7 @@
 extern crate std;
 
 pub mod config;
+pub mod cpu_load;
 pub mod hardware_info;
 pub mod platform;
 pub mod reset;

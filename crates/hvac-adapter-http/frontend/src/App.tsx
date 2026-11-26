@@ -25,7 +25,7 @@ export function App() {
     if (!status) {
       return { variant: 'neutral' as const, dotClass: 'bg-base-content/30 animate-pulse' };
     }
-    const hvac = status.hvac;
+    const hvac = status.device.state;
     if (!hvac?.connected) {
       return { variant: 'error' as const, dotClass: 'bg-error' };
     }

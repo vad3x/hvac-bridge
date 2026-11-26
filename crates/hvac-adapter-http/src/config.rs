@@ -129,8 +129,8 @@ pub const TCP_TX_BUFFER_SIZE: usize = 1024;
 /// Size of the HTTP request parsing buffer (2 KiB).
 pub const HTTP_BUFFER_SIZE: usize = 2048;
 
-/// Size of the stack buffer used for JSON telemetry serialization (2 KiB).
-pub const JSON_BUFFER_SIZE: usize = 2048;
+/// Size of the stack buffer used for JSON telemetry serialization (6 KiB).
+pub const JSON_BUFFER_SIZE: usize = 6144;
 
 /// Size of the temporary buffer used to fetch system logs (4 KiB).
 pub const LOG_BUFFER_SIZE: usize = 4096;

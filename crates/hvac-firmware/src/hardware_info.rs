@@ -11,6 +11,56 @@ use crate::platform;
 /// Concrete hardware information provider querying runtime heap, bootloader, efuse, and timers.
 pub struct FirmwareHardwareInfo;
 
+impl FirmwareHardwareInfo {
+    /// Return live allocator usage split by internal RAM and optional external PSRAM.
+    pub fn memory_info() -> hvac_adapter_http::MemorySnapshot {
+        target_memory::memory_info()
+    }
+}
+
+#[cfg(target_os = "none")]
+mod target_memory {
+    pub fn memory_info() -> hvac_adapter_http::MemorySnapshot {
+        let mut internal = hvac_adapter_http::MemoryRegion {
+            free_bytes: 0,
+            total_bytes: 0,
+        };
+        let mut psram = None;
+        for region in esp_alloc::HEAP.stats().region_stats.into_iter().flatten() {
+            let stats = hvac_adapter_http::MemoryRegion {
+                free_bytes: region.free,
+                total_bytes: region.size,
+            };
+            if region
+                .capabilities
+                .contains(esp_alloc::MemoryCapability::External)
+            {
+                psram = Some(stats);
+            } else if region
+                .capabilities
+                .contains(esp_alloc::MemoryCapability::Internal)
+            {
+                internal.free_bytes += stats.free_bytes;
+                internal.total_bytes += stats.total_bytes;
+            }
+        }
+        hvac_adapter_http::MemorySnapshot { internal, psram }
+    }
+}
+
+#[cfg(not(target_os = "none"))]
+mod target_memory {
+    pub fn memory_info() -> hvac_adapter_http::MemorySnapshot {
+        hvac_adapter_http::MemorySnapshot {
+            internal: hvac_adapter_http::MemoryRegion {
+                free_bytes: 0,
+                total_bytes: crate::config::HEAP_SIZE,
+            },
+            psram: None,
+        }
+    }
+}
+
 impl HardwareInfoDriver for FirmwareHardwareInfo {
     fn device_type(&self) -> &'static str {
         crate::config::DEVICE_TYPE
@@ -85,5 +135,12 @@ mod tests {
         assert!(!commit.is_empty());
         assert!(!date.is_empty());
         assert_eq!(total_heap, crate::config::HEAP_SIZE);
+    }
+
+    #[test]
+    fn test_firmware_hardware_info_memory_snapshot_reports_internal_total_and_no_psram() {
+        let mem = FirmwareHardwareInfo::memory_info();
+        assert_eq!(mem.internal.total_bytes, crate::config::HEAP_SIZE);
+        assert!(mem.psram.is_none());
     }
 }

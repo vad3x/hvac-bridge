@@ -42,12 +42,13 @@ impl TemperatureCentiC {
 
     /// Return whole degrees and tenths (e.g. `2250` -> `(22, 5)`).
     pub const fn whole_and_tenths(self) -> (i16, u8) {
-        let tenths_total = if self.0 >= 0 {
-            (self.0 + 5) / 10
+        let centi = self.0 as i32;
+        let tenths_total = if centi >= 0 {
+            (centi + 5) / 10
         } else {
-            (self.0 - 5) / 10
+            (centi - 5) / 10
         };
-        let whole = tenths_total / 10;
+        let whole = (tenths_total / 10) as i16;
         let frac = (tenths_total.abs() % 10) as u8;
         (whole, frac)
     }
@@ -292,6 +293,14 @@ mod tests {
         // Assert
         assert_eq!(half_deg, -21);
         assert_eq!((whole, tenths), (-10, 5));
+    }
+
+    #[test]
+    fn temperature_extreme_i16_bounds_round_without_overflow() {
+        assert_eq!(TemperatureCentiC(i16::MIN).whole_and_tenths(), (-327, 7));
+        assert_eq!(TemperatureCentiC(i16::MAX).whole_and_tenths(), (327, 7));
+        assert_eq!(TemperatureCentiC(-32764).whole_and_tenths(), (-327, 6));
+        assert_eq!(TemperatureCentiC(32763).whole_and_tenths(), (327, 6));
     }
 
     #[test]

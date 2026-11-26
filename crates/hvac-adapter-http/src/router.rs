@@ -4,13 +4,14 @@
 //! directly into pre-allocated byte slices without heap allocation.
 
 use core::fmt::Write;
-use edf_http_diagnostics::{parse_diagnostic_route, DiagnosticRoute};
+use edf_http_diagnostics::{parse_diagnostic_route, CpuSnapshot, DiagnosticRoute, MemorySnapshot};
 use edf_http_ota::{parse_ota_route, OtaRoute};
 use hvac_core::domain::diagnostics::SystemDiagnostics;
 use hvac_core::domain::ecosystem::EcosystemType;
 use hvac_core::domain::hvac::{
     FanSpeed, HvacMode, HvacPatch, HvacState, TemperatureCentiC, VaneHorizontal, VaneVertical,
 };
+use serde::Serialize;
 
 // ============================================================================
 // Public Constants
@@ -196,24 +197,60 @@ pub fn parse_hvac_patch_query(query: &str) -> HvacPatch {
     patch
 }
 
+/// Typed serde DTO representing HVAC telemetry under `device.state` in `/api/status`.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct HvacStatusDto<'a> {
+    pub connected: bool,
+    pub power: bool,
+    pub mode: &'a str,
+    pub target_temp_c: heapless::String<12>,
+    pub room_temp_c: Option<heapless::String<12>>,
+    pub fan_speed: &'a str,
+    pub vane_vertical: &'a str,
+    pub vane_horizontal: &'a str,
+    pub wide_vane_adjustment: bool,
+    pub operating: bool,
+    pub compressor_freq_hz: Option<u8>,
+}
+
+impl<'a> From<&'a HvacState> for HvacStatusDto<'a> {
+    fn from(hvac: &'a HvacState) -> Self {
+        Self {
+            connected: hvac.connected,
+            power: hvac.power,
+            mode: hvac.mode.as_str(),
+            target_temp_c: format_temp_centi(hvac.target_temp),
+            room_temp_c: hvac.room_temp.map(format_temp_centi),
+            fan_speed: hvac.fan_speed.as_str(),
+            vane_vertical: hvac.vane_vertical.as_str(),
+            vane_horizontal: hvac.vane_horizontal.as_str(),
+            wide_vane_adjustment: hvac.wide_vane_adjustment,
+            operating: hvac.operating,
+            compressor_freq_hz: hvac.compressor_freq_hz,
+        }
+    }
+}
+
 /// Formats `SystemDiagnostics` into caller-provided buffer as compact JSON.
 ///
 /// Returns the number of bytes written, or `Err(())` if the buffer is too small.
 pub fn format_status_json<T: EcosystemType>(
     diag: &SystemDiagnostics<HvacState, T>,
+    memory: MemorySnapshot,
+    cpu: CpuSnapshot,
     out: &mut [u8],
 ) -> Result<usize, ()> {
-    let shared = shared_snapshot(diag);
-    edf_http_diagnostics::format_status_json(&shared, out).map_err(|_| ())
+    let dto_diag = status_diagnostics(diag);
+    edf_http_diagnostics::format_status_json(&dto_diag, memory, cpu, out).map_err(|_| ())
 }
 
-pub(crate) fn shared_snapshot<'a, T: EcosystemType>(
+pub(crate) fn status_diagnostics<'a, T: EcosystemType>(
     diag: &'a SystemDiagnostics<HvacState, T>,
-) -> SystemDiagnostics<HvacPayload<'a>, T> {
+) -> SystemDiagnostics<HvacStatusDto<'a>, T> {
     SystemDiagnostics {
         device_type: diag.device_type,
         state: diag.state,
-        domain: HvacPayload(&diag.domain),
+        domain: HvacStatusDto::from(&diag.domain),
         uptime_sec: diag.uptime_sec,
         wifi_ssid: diag.wifi_ssid,
         wifi_rssi_dbm: diag.wifi_rssi_dbm,
@@ -224,53 +261,22 @@ pub(crate) fn shared_snapshot<'a, T: EcosystemType>(
         free_heap_bytes: diag.free_heap_bytes,
         total_heap_bytes: diag.total_heap_bytes,
         available_ecosystems: diag.available_ecosystems,
-        active_ecosystem: diag.active_ecosystem.clone(),
+        active_ecosystem: diag.active_ecosystem,
         version: diag.version,
         git_commit: diag.git_commit,
         build_date: diag.build_date,
     }
 }
 
-pub(crate) struct HvacPayload<'a>(&'a HvacState);
-
-impl edf_http_diagnostics::DiagnosticPayload for HvacPayload<'_> {
-    fn write_fields<W: core::fmt::Write>(&self, out: &mut W) -> core::fmt::Result {
-        let hvac = self.0;
-        let (target_whole, target_tenths) = hvac.target_temp.whole_and_tenths();
-        write!(
-            out,
-            ",\"hvac\":{{\"connected\":{},\"power\":{},\"mode\":",
-            hvac.connected, hvac.power
-        )?;
-        edf_http_diagnostics::write_json_string(out, hvac.mode.as_str())?;
-        write!(
-            out,
-            ",\"target_temp_c\":\"{target_whole}.{target_tenths}\",\"room_temp_c\":"
-        )?;
-        match hvac.room_temp {
-            Some(room) => {
-                let (whole, tenths) = room.whole_and_tenths();
-                write!(out, "\"{whole}.{tenths}\"")?;
-            }
-            None => out.write_str("null")?,
-        }
-        out.write_str(",\"fan_speed\":")?;
-        edf_http_diagnostics::write_json_string(out, hvac.fan_speed.as_str())?;
-        out.write_str(",\"vane_vertical\":")?;
-        edf_http_diagnostics::write_json_string(out, hvac.vane_vertical.as_str())?;
-        out.write_str(",\"vane_horizontal\":")?;
-        edf_http_diagnostics::write_json_string(out, hvac.vane_horizontal.as_str())?;
-        write!(
-            out,
-            ",\"wide_vane_adjustment\":{},\"operating\":{},\"compressor_freq_hz\":",
-            hvac.wide_vane_adjustment, hvac.operating
-        )?;
-        match hvac.compressor_freq_hz {
-            Some(hz) => write!(out, "{hz}")?,
-            None => out.write_str("null")?,
-        }
-        out.write_char('}')
+fn format_temp_centi(temp: TemperatureCentiC) -> heapless::String<12> {
+    let (whole, tenths) = temp.whole_and_tenths();
+    let mut s = heapless::String::new();
+    if temp.0 < 0 && whole == 0 && tenths > 0 {
+        let _ = write!(&mut s, "-0.{tenths}");
+    } else {
+        let _ = write!(&mut s, "{whole}.{tenths}");
     }
+    s
 }
 
 // ============================================================================
@@ -353,18 +359,26 @@ mod tests {
             git_commit: "hash",
             build_date: "2026",
         };
+        let memory = edf_http_diagnostics::MemorySnapshot {
+            internal: edf_http_diagnostics::MemoryRegion {
+                free_bytes: 0,
+                total_bytes: 0,
+            },
+            psram: None,
+        };
+        let cpu = edf_http_diagnostics::CpuSnapshot::from_cores(&[]);
         let mut out = [0; 2048];
-        let len = format_status_json(&diag, &mut out).unwrap();
+        let len = format_status_json(&diag, memory, cpu, &mut out).unwrap();
         let value: Value = serde_json::from_slice(&out[..len]).unwrap();
-        assert_eq!(value["device_type"], "hvac\"bridge");
+        assert_eq!(value["device"]["type"], "hvac\"bridge");
         assert_eq!(
-            value["active_ecosystem"]["endpoints"][0]["name"],
+            value["ecosystems"]["active"]["endpoints"][0]["name"],
             "HVAC\nzone"
         );
         assert_eq!(
-            value["active_ecosystem"]["endpoints"][0]["clusters"][0]["name"],
+            value["ecosystems"]["active"]["endpoints"][0]["clusters"][0]["name"],
             "thermo\\stat"
         );
-        assert_eq!(value["version"], "v\"1");
+        assert_eq!(value["firmware"]["version"], "v\"1");
     }
 }

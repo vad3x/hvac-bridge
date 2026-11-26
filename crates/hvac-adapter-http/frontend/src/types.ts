@@ -31,14 +31,12 @@ export interface HvacTelemetry {
   fan_speed: FanSpeed;
   vane_vertical: VaneVertical;
   vane_horizontal: VaneHorizontal;
-  wide_vane_adjustment?: boolean;
+  wide_vane_adjustment: boolean;
   operating: boolean;
   compressor_freq_hz: number | null;
 }
 
-export interface SystemDiagnostics extends SystemDiagnosticsBase {
-  hvac: HvacTelemetry;
-}
+export type SystemDiagnostics = SystemDiagnosticsBase<HvacTelemetry>;
 
 export interface HvacCommandParams {
   power?: 0 | 1 | boolean;
