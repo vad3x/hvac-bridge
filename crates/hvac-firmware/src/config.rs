@@ -68,6 +68,16 @@ pub const MATTER_KVS_SIZE: u32 = 0x6000;
 /// Flash range for the Matter KV blob store.
 pub const MATTER_KVS_RANGE: Range<u32> = MATTER_KVS_OFFSET..MATTER_KVS_OFFSET + MATTER_KVS_SIZE;
 
+/// Transmit queue depth configured on `esp_radio::wifi::ControllerConfig` (default is 3).
+pub const WIFI_TX_QUEUE_SIZE: usize = edf_matter::DEFAULT_WIFI_TX_QUEUE_SIZE;
+
+/// Seconds a commissioned device may remain without link+IPv4 before rebooting.
+pub const OFFLINE_RECOVERY_TIMEOUT_SECS: u64 =
+    edf_core::offline_watchdog::DEFAULT_OFFLINE_RECOVERY_TIMEOUT_SECS;
+
+/// Poll interval in seconds for the offline recovery watchdog.
+pub const OFFLINE_RECOVERY_POLL_SECS: u64 = edf_core::offline_watchdog::DEFAULT_WATCHDOG_POLL_SECS;
+
 // ============================================================================
 // Memory & Logging Configuration
 // ============================================================================

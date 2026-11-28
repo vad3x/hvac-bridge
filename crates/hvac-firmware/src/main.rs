@@ -96,8 +96,21 @@ mod firmware {
         );
 
         let (_platform, drivers) = ActivePlatform::init();
+        let is_wdt_reset = {
+            use esp_hal::rtc_cntl::SocResetReason;
+            matches!(
+                esp_hal::system::reset_reason(),
+                Some(
+                    SocResetReason::CoreMwdt0
+                        | SocResetReason::CoreMwdt1
+                        | SocResetReason::CoreRtcWdt
+                        | SocResetReason::Cpu0Mwdt0
+                        | SocResetReason::Cpu0RtcWdt
+                )
+            )
+        };
         let has_last_failure =
-            edf_diag::record_boot_diagnostics(&HvacFailureStore, &HvacDiagContext);
+            edf_diag::record_boot_diagnostics(&HvacFailureStore, &HvacDiagContext, is_wdt_reset);
 
         info!("Hardware initialized");
 
@@ -253,6 +266,16 @@ mod firmware {
             has_last_failure,
         );
 
+        let offline_watchdog_future = edf_core::offline_watchdog::run_offline_watchdog(
+            || readiness.is_paired(),
+            || hw.enet_stack.is_link_up() && hw.enet_stack.config_v4().is_some(),
+            &FirmwareResetDriver,
+            edf_core::offline_watchdog::OfflineWatchdogConfig {
+                timeout_secs: config::OFFLINE_RECOVERY_TIMEOUT_SECS,
+                poll_interval_secs: config::OFFLINE_RECOVERY_POLL_SECS,
+            },
+        );
+
         info!("Matter Controller Running");
 
         embassy_futures::join::join5(
@@ -260,7 +283,7 @@ mod firmware {
             matter_future,
             led_future,
             http_future,
-            diag_future,
+            embassy_futures::join::join(diag_future, offline_watchdog_future),
         )
         .await;
     }

@@ -71,7 +71,9 @@ pub fn init_esp_network(
 
     let mut controller = esp_radio::wifi::WifiController::new(
         wifi,
-        esp_radio::wifi::ControllerConfig::default().with_sta_disconnected_pm(false),
+        esp_radio::wifi::ControllerConfig::default()
+            .with_tx_queue_size(crate::config::WIFI_TX_QUEUE_SIZE)
+            .with_sta_disconnected_pm(false),
     )
     .expect("Failed to create Wi-Fi controller");
     controller
@@ -142,6 +144,7 @@ impl MatterWirelessDriver for BoardWireless {
                     .with_scan_method(rs_matter_embassy::wireless::esp::ScanMethod::AllChannels)
                     .with_failure_retry_cnt(3),
             );
+        let net_ctl = edf_matter::TimedNetCtl::new(net_ctl);
         let mdns = rs_matter_embassy::matter::transport::network::mdns::builtin::BuiltinMdns::new();
         let gatt = rs_matter_embassy::wireless::esp::EspGattPeripheral::new(
             self.bt,

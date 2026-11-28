@@ -18,6 +18,7 @@ test = false
 dummy-persist = []
 
 [dependencies]
+edf-core = { workspace = true }
 edf-diag = { workspace = true }
 edf-logger = { workspace = true }
 edf-matter = { workspace = true }
