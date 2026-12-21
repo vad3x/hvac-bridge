@@ -37,26 +37,4 @@ pub use mock::{
     active_slot, free_heap_bytes, ip_address, is_slot_valid, mac_address, wifi_rssi, wifi_ssid,
 };
 
-/// Validate a DHCPv4 Option 12 hostname for `embassy_net::Stack::set_hostname` (non-empty, <= 63 bytes).
-pub fn sanitize_dhcp_hostname(hostname: &str) -> Option<&str> {
-    (!hostname.is_empty() && hostname.len() <= 63).then_some(hostname)
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn sanitize_dhcp_hostname_accepts_non_empty_hostname() {
-        assert_eq!(
-            sanitize_dhcp_hostname("hvac-bridge-7844"),
-            Some("hvac-bridge-7844")
-        );
-    }
-
-    #[test]
-    fn sanitize_dhcp_hostname_rejects_empty_or_overlong_hostname() {
-        assert_eq!(sanitize_dhcp_hostname(""), None);
-        assert_eq!(sanitize_dhcp_hostname(&"a".repeat(64)), None);
-    }
-}
+pub use edf_matter::sanitize_dhcp_hostname;

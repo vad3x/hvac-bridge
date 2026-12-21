@@ -131,19 +131,7 @@ pub fn wifi_rssi() -> Option<i8> {
 }
 
 pub fn ip_address() -> Option<[u8; 4]> {
-    let iface = enet_iface()?;
-    if let Some(lease) = iface.dhcpv4_lease() {
-        return Some(lease.address.address().octets());
-    }
-    iface
-        .ip_addrs()
-        .iter()
-        .find_map(|a| match a.cidr.address() {
-            rs_matter_embassy::enet::net::wire::IpAddr::V4(v4) if !v4.is_unspecified() => {
-                Some(v4.octets())
-            }
-            _ => None,
-        })
+    edf_diag::iface_ipv4(enet_iface()?)
 }
 
 pub fn mac_address() -> [u8; 6] {
