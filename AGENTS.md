@@ -101,7 +101,7 @@ Firmware versions (`SW_VER_STR` and Matter `SW_VER`) are derived automatically a
   - `feat:` → bumps `MINOR`, resets `PATCH=0, N=0`
   - `fix:`, `perf:`, `refactor:` → bumps `PATCH`, resets `N=0`
   - `chore:`, `docs:`, `style:`, `test:`, `ci:`, `build:` (and non-conventional commits) → keeps `X.Y.Z`, increments `N`
-- **Workflow**: Do not manually edit `Cargo.toml` versions for releases. Commit with Conventional Commits on a clean tree before building/pushing OTA; use `git tag -a vX.Y.Z -m "Release vX.Y.Z"` only when checkpointing a milestone.
+- **Workflow**: Do not manually edit `Cargo.toml` versions for releases. Before building final `--release` firmware and pushing OTAs, commit with Conventional Commits on a clean tree and create an annotated tag (`git tag -a vX.Y.Z -m "Release vX.Y.Z"`) on the release commit first so `edf-build` embeds the exact release version into `SW_VER_STR` and Matter `SW_VER`.
 
 ```bash
 # Run host-capable tests on macOS without hardware
