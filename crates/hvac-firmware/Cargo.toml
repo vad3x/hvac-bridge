@@ -30,7 +30,7 @@ critical-section = { workspace = true }
 log = { workspace = true }
 embassy-executor = { workspace = true }
 embassy-futures = { workspace = true }
-embassy-net = { workspace = true, features = ["dhcpv4", "dhcpv4-hostname"] }
+embassy-net = { workspace = true, features = ["ipv4", "dhcpv4", "hostname"] }
 embassy-sync = { workspace = true }
 embassy-time = { workspace = true, features = ["generic-queue-8"] }
 heapless = { workspace = true }
@@ -50,7 +50,7 @@ esp-alloc = { workspace = true }
 esp-println = { workspace = true, default-features = false, features = ["uart", "log-04", "esp32c6"] }
 esp-bootloader-esp-idf = { workspace = true, features = ["log-04", "esp32c6"] }
 esp-metadata-generated = { workspace = true, features = ["esp32c6"] }
-rs-matter-embassy = { workspace = true, features = ["esp", "trouble", "embassy-net", "enet-extra-sockets-4", "log", "rustcrypto", "kv-blob-store-8192", "max-im-buffers-4"] }
+rs-matter-embassy = { workspace = true, features = ["esp", "trouble", "embassy-net", "log", "rustcrypto", "kv-blob-store-8192", "max-im-buffers-4"] }
 esp-wifi-sys-esp32c6 = { workspace = true }
 
 [dev-dependencies]

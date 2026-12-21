@@ -24,7 +24,7 @@ esp-alloc = { workspace = true, features = ["esp32c6"] }
 esp-storage = { workspace = true, features = ["esp32c6"] }
 esp-println = { workspace = true, default-features = false, features = ["uart", "log-04", "esp32c6"] }
 esp-bootloader-esp-idf = { workspace = true, features = ["log-04", "esp32c6"] }
-rs-matter-embassy = { workspace = true, features = ["esp", "trouble", "embassy-net", "enet-extra-sockets-4", "log", "rustcrypto", "kv-blob-store-8192", "max-im-buffers-4"] }
+rs-matter-embassy = { workspace = true, features = ["esp", "trouble", "embassy-net", "log", "rustcrypto", "kv-blob-store-8192", "max-im-buffers-4"] }
 static_cell = { workspace = true }
 rand_core = { workspace = true }
 

@@ -14,7 +14,7 @@ use hvac_adapter_gpio::led::GpioLedDriver;
 use hvac_core::domain::diagnostics::WifiSsid;
 use static_cell::StaticCell;
 
-use super::wireless::{enet_stack, init_esp_network, BoardWireless, EspWifiDriver};
+use super::wireless::{enet_iface, init_esp_network, BoardWireless};
 use super::C6Peripherals;
 use crate::config;
 
@@ -24,8 +24,8 @@ const RECLAIMED_RAM: usize =
 /// Hardware drivers wired for the ESP32-C6 board.
 pub struct BoardHardware {
     pub wireless: BoardWireless,
-    pub enet_stack: rs_matter_embassy::enet::net::Stack<'static>,
-    pub enet_runner: rs_matter_embassy::enet::net::Runner<'static, EspWifiDriver>,
+    pub enet_iface: rs_matter_embassy::enet::net::iface::Iface<'static>,
+    pub enet_runner: rs_matter_embassy::enet::net::Runner<'static>,
     pub cn105: Cn105Driver<EspUartSerial<'static>>,
     pub indicator: &'static GpioLedDriver,
     pub boot_button: GpioBootButtonDriver,
@@ -47,7 +47,7 @@ pub fn wire_board(peripherals: C6Peripherals, hostname: &str) -> BoardHardware {
     trng.read(&mut seed_bytes);
     let net_seed = u64::from_le_bytes(seed_bytes);
 
-    let (wireless, enet_stack, enet_runner) =
+    let (wireless, enet_iface, enet_runner) =
         init_esp_network(peripherals.WIFI, peripherals.BT, hostname, net_seed);
 
     let serial = EspUartSerial::new(peripherals.UART1, peripherals.GPIO18, peripherals.GPIO19)
@@ -66,7 +66,7 @@ pub fn wire_board(peripherals: C6Peripherals, hostname: &str) -> BoardHardware {
 
     BoardHardware {
         wireless,
-        enet_stack,
+        enet_iface,
         enet_runner,
         cn105,
         indicator,
@@ -131,9 +131,19 @@ pub fn wifi_rssi() -> Option<i8> {
 }
 
 pub fn ip_address() -> Option<[u8; 4]> {
-    let stack = enet_stack()?;
-    let config = stack.config_v4()?;
-    Some(config.address.address().octets())
+    let iface = enet_iface()?;
+    if let Some(lease) = iface.dhcpv4_lease() {
+        return Some(lease.address.address().octets());
+    }
+    iface
+        .ip_addrs()
+        .iter()
+        .find_map(|a| match a.cidr.address() {
+            rs_matter_embassy::enet::net::wire::IpAddr::V4(v4) if !v4.is_unspecified() => {
+                Some(v4.octets())
+            }
+            _ => None,
+        })
 }
 
 pub fn mac_address() -> [u8; 6] {

@@ -9,7 +9,7 @@ description = "Web dashboard, REST API, and HTTP server for CN105 HVAC Matter Br
 hvac-core = { path = "../hvac-core", default-features = false }
 edf-http-diagnostics = { workspace = true }
 edf-http-ota = { workspace = true }
-embassy-net = { workspace = true, features = ["tcp", "proto-ipv4", "medium-ethernet"] }
+embassy-net = { workspace = true, features = ["tcp", "tcp-listener", "ipv4", "medium-ethernet"] }
 embassy-time = { workspace = true, features = ["generic-queue-8"] }
 heapless = { workspace = true, features = ["serde"] }
 log = { workspace = true }

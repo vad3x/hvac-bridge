@@ -47,7 +47,7 @@ serde = { version = "=1.0.229", default-features = false }
 serde-json-core = "=0.7.0"
 serde_json = "=1.0.154"
 rs-matter = { version = "=0.4.1", default-features = false }
-rs-matter-embassy = { git = "https://github.com/sysgrok/rs-matter-embassy", rev = "0bf4ca5", default-features = false }
+rs-matter-embassy = { git = "https://github.com/sysgrok/rs-matter-embassy", rev = "a2dd866d0497427d7111fbfc89cd4a1812c6f7d8", default-features = false }
 esp-backtrace = "=0.20.0"
 esp-hal = "=1.2.2"
 esp-rtos = "=0.4.0"
@@ -73,4 +73,9 @@ opt-level = "s"
 overflow-checks = false
 
 [patch.crates-io]
-rs-matter = { git = "https://github.com/project-chip/rs-matter" }
+rs-matter = { path = "../rs-matter/rs-matter" }
+rs-matter-stack = { path = "../rs-matter/rs-matter-stack" }
+embassy-net = { git = "https://github.com/embassy-rs/embassy", rev = "6a9377ef61f3b06fe3fd6d8bc6beadfb00c4b4db" }
+embassy-time = { git = "https://github.com/embassy-rs/embassy", rev = "6a9377ef61f3b06fe3fd6d8bc6beadfb00c4b4db" }
+embassy-time-driver = { git = "https://github.com/embassy-rs/embassy", rev = "6a9377ef61f3b06fe3fd6d8bc6beadfb00c4b4db" }
+embassy-time-queue-utils = { git = "https://github.com/embassy-rs/embassy", rev = "6a9377ef61f3b06fe3fd6d8bc6beadfb00c4b4db" }

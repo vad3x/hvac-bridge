@@ -11,8 +11,9 @@ use edf_http_ota::{
     complete_ota_response, handle_ota_flash, OtaPolicy, PrefixedStream, MAX_CONTENT_LENGTH,
     MIN_CONTENT_LENGTH,
 };
-use embassy_net::tcp::TcpSocket;
-use embassy_net::Stack;
+use embassy_net::iface::Iface;
+use embassy_net::tcp::{TcpListener, TcpSocket};
+use embassy_net::wire::ListenSocketAddr;
 use embassy_time::{Duration, Timer};
 use hvac_core::domain::ecosystem::{EcosystemId, EcosystemType};
 use hvac_core::events::SystemStateSender;
@@ -52,7 +53,7 @@ pub struct HttpServer<
     R: SystemResetDriver = (),
     T: EcosystemType = EcosystemId,
 > {
-    stack: Option<Stack<'static>>,
+    iface: Option<Iface<'static>>,
     hvac_handle: HvacControllerHandle<'a>,
     diagnostics: &'a DiagnosticsService<'a, H, E, T>,
     ota_driver: &'a mut O,
@@ -79,7 +80,7 @@ impl<'a, H: HardwareInfoDriver, E: EcosystemInfoDriver, O: OtaFlashDriver, T: Ec
     ) -> Self {
         config.tarpit_delay = Duration::from_millis(0);
         Self {
-            stack: None,
+            iface: None,
             hvac_handle,
             diagnostics,
             ota_driver,
@@ -104,9 +105,9 @@ impl<
         T: EcosystemType,
     > HttpServer<'a, H, E, O, R, T>
 {
-    /// Create a new `HttpServer` bound to an `embassy_net::Stack`.
+    /// Create a new `HttpServer` bound to an `embassy_net::iface::Iface`.
     pub fn new(
-        stack: Stack<'static>,
+        iface: Iface<'static>,
         hvac_handle: HvacControllerHandle<'a>,
         diagnostics: &'a DiagnosticsService<'a, H, E, T>,
         ota_driver: &'a mut O,
@@ -116,7 +117,7 @@ impl<
         config: HttpServerConfig,
     ) -> Self {
         Self {
-            stack: Some(stack),
+            iface: Some(iface),
             hvac_handle,
             diagnostics,
             ota_driver,
@@ -137,7 +138,7 @@ impl<
         reset_driver: &'a R2,
     ) -> HttpServer<'a, H, E, O, R2, T> {
         HttpServer {
-            stack: self.stack,
+            iface: self.iface,
             hvac_handle: self.hvac_handle,
             diagnostics: self.diagnostics,
             ota_driver: self.ota_driver,
@@ -434,26 +435,55 @@ impl<
 
     /// Run the sequential HTTP server accept loop forever.
     pub async fn run(&mut self) -> ! {
-        let stack = self
-            .stack
-            .expect("HttpServer requires a network stack to run");
+        let iface = self
+            .iface
+            .expect("HttpServer requires a network interface to run");
+        let stack = iface.stack();
         let mut rx_buffer = [0u8; TCP_RX_BUFFER_SIZE];
         let mut tx_buffer = [0u8; TCP_TX_BUFFER_SIZE];
+
+        let mut listener = TcpListener::new(stack).expect("HTTP TcpListener slot available");
+        listener
+            .listen(ListenSocketAddr {
+                addr: None,
+                port: self.config.port,
+            })
+            .expect("HTTP TcpListener bind");
 
         info!("HTTP Server listening on TCP port {}", self.config.port);
 
         loop {
-            let mut socket = TcpSocket::new(stack, &mut rx_buffer, &mut tx_buffer);
+            let token = match listener.accept().await {
+                Ok(token) => token,
+                Err(e) => {
+                    warn!("HTTP listener accept error: {:?}", e);
+                    Timer::after(self.config.accept_retry_delay).await;
+                    continue;
+                }
+            };
+
+            let mut socket = match TcpSocket::new(stack, &mut rx_buffer, &mut tx_buffer) {
+                Ok(sock) => sock,
+                Err(e) => {
+                    warn!("HTTP TcpSocket alloc error: {:?}", e);
+                    Timer::after(self.config.accept_retry_delay).await;
+                    continue;
+                }
+            };
             socket.set_timeout(Some(self.config.socket_timeout));
 
-            if let Err(e) = socket.accept(self.config.port).await {
+            if let Err(e) = socket.accept(token).await {
                 warn!("HTTP socket accept error: {:?}", e);
                 Timer::after(self.config.accept_retry_delay).await;
                 continue;
             }
 
-            let mut adapter = SocketAdapter::new(&mut socket);
-            let _ = self.handle_request(&mut adapter).await;
+            {
+                let mut adapter = SocketAdapter::new(&mut socket);
+                let _ = self.handle_request(&mut adapter).await;
+            }
+            socket.close();
+            let _ = embassy_time::with_timeout(Duration::from_secs(1), socket.flush()).await;
         }
     }
 }
@@ -519,17 +549,17 @@ impl<D: OtaFlashDriver> OtaFlashDriver for LegacyLengthAdapter<'_, D> {
     }
 }
 
-struct SocketAdapter<'s, 'a> {
-    socket: &'s mut TcpSocket<'a>,
+struct SocketAdapter<'s, 'a, 'd> {
+    socket: &'s mut TcpSocket<'a, 'd>,
 }
 
-impl<'s, 'a> SocketAdapter<'s, 'a> {
-    fn new(socket: &'s mut TcpSocket<'a>) -> Self {
+impl<'s, 'a, 'd> SocketAdapter<'s, 'a, 'd> {
+    fn new(socket: &'s mut TcpSocket<'a, 'd>) -> Self {
         Self { socket }
     }
 }
 
-impl<'s, 'a> OtaStream for SocketAdapter<'s, 'a> {
+impl OtaStream for SocketAdapter<'_, '_, '_> {
     async fn read(&mut self, buf: &mut [u8]) -> Result<usize, ()> {
         self.socket.read(buf).await.map_err(|_| ())
     }
