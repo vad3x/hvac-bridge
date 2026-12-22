@@ -1,7 +1,5 @@
 //! ESP32-C6 board profile, heap initialization, peripheral wiring, and telemetry queries.
 
-use core::sync::atomic::{AtomicU8, Ordering};
-
 use edf_ota::FlashOtaDriver;
 use esp_alloc::heap_allocator;
 use esp_hal::ram;
@@ -137,45 +135,12 @@ pub fn mac_address() -> [u8; 6] {
     mac.as_bytes().try_into().unwrap_or([0u8; 6])
 }
 
-static SLOT_CACHE: AtomicU8 = AtomicU8::new(0);
-static VALID_CACHE: AtomicU8 = AtomicU8::new(0);
-
-fn ensure_bootloader_cached() {
-    if SLOT_CACHE.load(Ordering::Relaxed) != 0 {
-        return;
-    }
-    match edf_ota::OtaBootloader::load() {
-        Ok(bl) => {
-            let slot_val = match bl.get_running_slot() {
-                edf_ota::Slot::Ota0 => 1,
-                edf_ota::Slot::Ota1 => 2,
-            };
-            SLOT_CACHE.store(slot_val, Ordering::Relaxed);
-            let valid_val = if bl.get_active().state == edf_ota::OtaState::Valid {
-                1
-            } else {
-                2
-            };
-            VALID_CACHE.store(valid_val, Ordering::Relaxed);
-        }
-        Err(_) => {
-            SLOT_CACHE.store(1, Ordering::Relaxed);
-            VALID_CACHE.store(1, Ordering::Relaxed);
-        }
-    }
-}
-
 pub fn active_slot() -> &'static str {
-    ensure_bootloader_cached();
-    match SLOT_CACHE.load(Ordering::Relaxed) {
-        2 => "ota_1",
-        _ => "ota_0",
-    }
+    edf_ota::bootloader::running_slot_status().slot.as_str()
 }
 
 pub fn is_slot_valid() -> bool {
-    ensure_bootloader_cached();
-    VALID_CACHE.load(Ordering::Relaxed) == 1
+    edf_ota::bootloader::running_slot_status().confirmed
 }
 
 extern "C" {
