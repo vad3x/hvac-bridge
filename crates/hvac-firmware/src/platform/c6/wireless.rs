@@ -10,9 +10,10 @@ use portable_atomic::{AtomicBool, Ordering};
 use rs_matter::dm::{AsyncHandler, Node};
 use rs_matter::persist::KvBlobStore;
 use rs_matter_embassy::enet::net::iface::Iface;
-use rs_matter_embassy::enet::net::{Runner, StaticPool};
+use rs_matter_embassy::enet::net::StaticPool;
 use rs_matter_embassy::enet::{
-    create_enet_stack, EnetLegacyDriver, EnetNetif, EnetPool, EnetStack, EnetStackStorage,
+    create_enet_stack, EnetLegacyDriver, EnetNetif, EnetPool, EnetRunner, EnetStack,
+    EnetStackStorage,
 };
 use static_cell::{ConstStaticCell, StaticCell};
 
@@ -52,7 +53,7 @@ pub fn init_esp_network(
     bt: esp_hal::peripherals::BT<'static>,
     hostname: &str,
     seed: u64,
-) -> (BoardWireless, Iface<'static>, Runner<'static>) {
+) -> (BoardWireless, Iface<'static>, EnetRunner<'static>) {
     static NET_POOL: ConstStaticCell<StaticPool<1514, C6_PACKET_POOL_COUNT>> =
         ConstStaticCell::new(StaticPool::new());
     static ENET_POOL: StaticCell<EnetPool<StaticPool<1514, C6_PACKET_POOL_COUNT>>> =

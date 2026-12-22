@@ -14,10 +14,11 @@ use rs_matter::dm::clusters::decl::thermostat::{
     SystemModeEnum, ThermostatRunningModeEnum,
 };
 use rs_matter::dm::{
-    AsyncHandler, Cluster, Dataver, DeviceType, HandlerContext, InvokeContext, InvokeReply,
-    MatchContext, ReadContext, ReadReply, Reply, WriteContext,
+    AsyncHandler, Cluster, Dataver, DeviceType, DmError, DmErrorCode, HandlerContext,
+    ImStatusErrorCode, InvokeContext, InvokeReply, MatchContext, ReadContext, ReadReply, Reply,
+    WriteContext,
 };
-use rs_matter::error::{Error, ErrorCode};
+use rs_matter::error::Error;
 use rs_matter::tlv::{FromTLV, Nullable};
 use rs_matter::with;
 
@@ -238,7 +239,7 @@ impl<'a> HvacThermostat<'a> {
     }
 
     /// Write system mode attribute and dispatch to handle.
-    pub fn write_system_mode(&self, mode: SystemModeEnum) -> Result<(), Error> {
+    pub fn write_system_mode(&self, mode: SystemModeEnum) -> Result<(), DmError> {
         match mode {
             SystemModeEnum::Off => {
                 self.power.store(false, Ordering::SeqCst);
@@ -260,7 +261,7 @@ impl<'a> HvacThermostat<'a> {
                 self.config.hvac.set_power_and_mode(true, HvacMode::Cool);
                 Ok(())
             }
-            _ => Err(ErrorCode::ConstraintError.into()),
+            _ => Err(DmErrorCode::Status(ImStatusErrorCode::ConstraintError).into()),
         }
     }
 
@@ -357,7 +358,7 @@ impl<'a> MatterCluster for HvacThermostat<'a> {
 }
 
 impl<'a> AsyncHandler for HvacThermostat<'a> {
-    async fn read(&self, ctx: impl ReadContext, reply: impl ReadReply) -> Result<(), Error> {
+    async fn read(&self, ctx: impl ReadContext, reply: impl ReadReply) -> Result<(), DmError> {
         self.config
             .readiness
             .mark_thermostat_ready_for_fabric(ctx.attr().fab_idx);
@@ -368,45 +369,45 @@ impl<'a> AsyncHandler for HvacThermostat<'a> {
             } else {
                 match ctx.attr().attr_id as u16 {
                     x if x == thermostat::AttributeId::LocalTemperature as u16 => {
-                        Reply::set(writer, self.local_temperature())
+                        Ok(Reply::set(writer, self.local_temperature())?)
                     }
                     x if x == thermostat::AttributeId::AbsMinHeatSetpointLimit as u16 => {
-                        Reply::set(writer, ABS_MIN_HEAT_SETPOINT_LIMIT)
+                        Ok(Reply::set(writer, ABS_MIN_HEAT_SETPOINT_LIMIT)?)
                     }
                     x if x == thermostat::AttributeId::AbsMaxHeatSetpointLimit as u16 => {
-                        Reply::set(writer, TemperatureCentiC::MAX_SETPOINT.0)
+                        Ok(Reply::set(writer, TemperatureCentiC::MAX_SETPOINT.0)?)
                     }
                     x if x == thermostat::AttributeId::AbsMinCoolSetpointLimit as u16 => {
-                        Reply::set(writer, TemperatureCentiC::MIN_SETPOINT.0)
+                        Ok(Reply::set(writer, TemperatureCentiC::MIN_SETPOINT.0)?)
                     }
                     x if x == thermostat::AttributeId::AbsMaxCoolSetpointLimit as u16 => {
-                        Reply::set(writer, TemperatureCentiC::MAX_SETPOINT.0)
+                        Ok(Reply::set(writer, TemperatureCentiC::MAX_SETPOINT.0)?)
                     }
                     x if x == thermostat::AttributeId::OccupiedCoolingSetpoint as u16 => {
-                        Reply::set(writer, self.occupied_cooling_setpoint())
+                        Ok(Reply::set(writer, self.occupied_cooling_setpoint())?)
                     }
                     x if x == thermostat::AttributeId::OccupiedHeatingSetpoint as u16 => {
-                        Reply::set(writer, self.occupied_heating_setpoint())
+                        Ok(Reply::set(writer, self.occupied_heating_setpoint())?)
                     }
                     x if x == thermostat::AttributeId::MinHeatSetpointLimit as u16 => {
-                        Reply::set(writer, TemperatureCentiC::MIN_SETPOINT.0)
+                        Ok(Reply::set(writer, TemperatureCentiC::MIN_SETPOINT.0)?)
                     }
                     x if x == thermostat::AttributeId::MaxHeatSetpointLimit as u16 => {
-                        Reply::set(writer, TemperatureCentiC::MAX_SETPOINT.0)
+                        Ok(Reply::set(writer, TemperatureCentiC::MAX_SETPOINT.0)?)
                     }
                     x if x == thermostat::AttributeId::MinCoolSetpointLimit as u16 => {
-                        Reply::set(writer, TemperatureCentiC::MIN_SETPOINT.0)
+                        Ok(Reply::set(writer, TemperatureCentiC::MIN_SETPOINT.0)?)
                     }
                     x if x == thermostat::AttributeId::MaxCoolSetpointLimit as u16 => {
-                        Reply::set(writer, TemperatureCentiC::MAX_SETPOINT.0)
+                        Ok(Reply::set(writer, TemperatureCentiC::MAX_SETPOINT.0)?)
                     }
-                    x if x == thermostat::AttributeId::ControlSequenceOfOperation as u16 => {
-                        Reply::set(writer, ControlSequenceOfOperationEnum::CoolingAndHeating)
-                    }
+                    x if x == thermostat::AttributeId::ControlSequenceOfOperation as u16 => Ok(
+                        Reply::set(writer, ControlSequenceOfOperationEnum::CoolingAndHeating)?,
+                    ),
                     x if x == thermostat::AttributeId::SystemMode as u16 => {
-                        Reply::set(writer, self.system_mode())
+                        Ok(Reply::set(writer, self.system_mode())?)
                     }
-                    _ => Err(ErrorCode::AttributeNotFound.into()),
+                    _ => Err(DmErrorCode::Status(ImStatusErrorCode::UnsupportedAttribute).into()),
                 }
             }
         } else {
@@ -414,7 +415,7 @@ impl<'a> AsyncHandler for HvacThermostat<'a> {
         }
     }
 
-    async fn write(&self, ctx: impl WriteContext) -> Result<(), Error> {
+    async fn write(&self, ctx: impl WriteContext) -> Result<(), DmError> {
         ctx.attr().check_dataver(self.dataver.get())?;
         match ctx.attr().attr_id as u16 {
             x if x == thermostat::AttributeId::OccupiedCoolingSetpoint as u16 => {
@@ -435,11 +436,15 @@ impl<'a> AsyncHandler for HvacThermostat<'a> {
                 ctx.notify_changed();
                 Ok(())
             }
-            _ => Err(ErrorCode::AttributeNotFound.into()),
+            _ => Err(DmErrorCode::Status(ImStatusErrorCode::UnsupportedAttribute).into()),
         }
     }
 
-    async fn invoke(&self, ctx: impl InvokeContext, _reply: impl InvokeReply) -> Result<(), Error> {
+    async fn invoke(
+        &self,
+        ctx: impl InvokeContext,
+        _reply: impl InvokeReply,
+    ) -> Result<(), DmError> {
         match ctx.cmd().cmd_id as u16 {
             x if x == thermostat::CommandId::SetpointRaiseLower as u16 => {
                 let req: thermostat::SetpointRaiseLowerRequest = FromTLV::from_tlv(ctx.data())?;
@@ -458,7 +463,7 @@ impl<'a> AsyncHandler for HvacThermostat<'a> {
                 );
                 Ok(())
             }
-            _ => Err(ErrorCode::CommandNotFound.into()),
+            _ => Err(DmErrorCode::Status(ImStatusErrorCode::UnsupportedCommand).into()),
         }
     }
 

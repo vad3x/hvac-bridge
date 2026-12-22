@@ -516,6 +516,7 @@ fn dev_det(info: &DeviceInfo, serial_no: &'static str) -> BasicInfoConfig<'stati
 #[cfg(test)]
 mod tests {
     use super::*;
+    use rs_matter::persist::{PersistError, PersistErrorCode};
 
     #[test]
     fn partitioned_store_is_compatible_with_foundation_store() {
@@ -613,7 +614,11 @@ mod tests {
     }
 
     impl KvBlobStore for MockStore {
-        fn load<'a>(&mut self, key: u16, buf: &'a mut [u8]) -> Result<Option<&'a [u8]>, Error> {
+        fn load<'a>(
+            &mut self,
+            key: u16,
+            buf: &'a mut [u8],
+        ) -> Result<Option<&'a [u8]>, PersistError> {
             for entry in &self.entries {
                 if let Some((k, data)) = entry {
                     if *k == key {
@@ -626,7 +631,7 @@ mod tests {
             Ok(None)
         }
 
-        fn store(&mut self, key: u16, data: &[u8], _buf: &mut [u8]) -> Result<(), Error> {
+        fn store(&mut self, key: u16, data: &[u8], _buf: &mut [u8]) -> Result<(), PersistError> {
             for entry in &mut self.entries {
                 if let Some((k, d)) = entry {
                     if *k == key {
@@ -644,10 +649,10 @@ mod tests {
                     return Ok(());
                 }
             }
-            Err(rs_matter::error::ErrorCode::NoMemory.into())
+            Err(PersistErrorCode::NoSpace.into())
         }
 
-        fn remove(&mut self, key: u16, _buf: &mut [u8]) -> Result<(), Error> {
+        fn remove(&mut self, key: u16, _buf: &mut [u8]) -> Result<(), PersistError> {
             for entry in &mut self.entries {
                 if let Some((k, _)) = entry {
                     if *k == key {

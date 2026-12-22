@@ -46,10 +46,9 @@ esp-backtrace = { workspace = true, features = ["panic-handler", "println", "cus
 esp-hal = { workspace = true, features = ["log-04", "unstable", "exception-handler", "esp32c6"] }
 esp-radio = { workspace = true, features = ["ble", "coex", "log-04", "unstable", "esp32c6"] }
 esp-rtos = { workspace = true, features = ["esp-radio", "embassy", "esp32c6"] }
-esp-alloc = { workspace = true }
+esp-alloc = { workspace = true, features = ["esp32c6"] }
 esp-println = { workspace = true, default-features = false, features = ["uart", "log-04", "esp32c6"] }
 esp-bootloader-esp-idf = { workspace = true, features = ["log-04", "esp32c6"] }
-esp-metadata-generated = { workspace = true, features = ["esp32c6"] }
 rs-matter-embassy = { workspace = true, features = ["esp", "trouble", "embassy-net", "log", "rustcrypto", "kv-blob-store-8192", "max-im-buffers-4"] }
 esp-wifi-sys-esp32c6 = { workspace = true }
 

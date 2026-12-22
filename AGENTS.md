@@ -4,7 +4,7 @@ Guidelines for AI agents working on the CN105 HVAC Matter Bridge codebase.
 
 ## Rust Usage
 
-For Rust and Cargo commands, use `mise`. The repositories pin Rust 1.99.1 and Bun 1.3.14 in `mise.toml`; the firmware target is `riscv32imac-unknown-none-elf` for ESP32-C6.
+For Rust and Cargo commands, use `mise`. The repositories pin Rust 1.100.1 and Bun 1.3.14 in `mise.toml`; the firmware target is `riscv32imac-unknown-none-elf` for ESP32-C6.
 
 ## Project Overview
 
@@ -83,7 +83,7 @@ hvac-bridge/
 │   └── qr.py                 # Wrapper for pairing code utility
 ├── partitions.csv            # Dual-bank 8 MB flash layout (wifi_kvs above matter_kvs)
 ├── espflash.toml             # Bootloader and partition table configuration
-├── rust-toolchain.toml       # Rust 1.99.1 + riscv32imac-unknown-none-elf target
+├── rust-toolchain.toml       # Rust 1.100.1 + riscv32imac-unknown-none-elf target
 └── Cargo.toml                # Virtual workspace manifest
 ```
 

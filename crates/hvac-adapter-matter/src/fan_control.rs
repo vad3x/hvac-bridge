@@ -14,10 +14,11 @@ use rs_matter::dm::clusters::decl::fan_control::{
     self, FanModeEnum, FanModeSequenceEnum, RockBitmap,
 };
 use rs_matter::dm::{
-    AsyncHandler, Cluster, Dataver, DeviceType, HandlerContext, InvokeContext, InvokeReply,
-    MatchContext, ReadContext, ReadReply, Reply, WriteContext,
+    AsyncHandler, Cluster, Dataver, DeviceType, DmError, DmErrorCode, HandlerContext,
+    ImStatusErrorCode, InvokeContext, InvokeReply, MatchContext, ReadContext, ReadReply, Reply,
+    WriteContext,
 };
-use rs_matter::error::{Error, ErrorCode};
+use rs_matter::error::Error;
 use rs_matter::tlv::{FromTLV, Nullable};
 use rs_matter::with;
 
@@ -166,7 +167,7 @@ impl<'a> HvacFanControl<'a> {
     }
 
     /// Write FanMode attribute and dispatch to handle.
-    pub fn write_fan_mode(&self, mode: FanModeEnum) -> Result<(), Error> {
+    pub fn write_fan_mode(&self, mode: FanModeEnum) -> Result<(), DmError> {
         if matches!(mode, FanModeEnum::Auto | FanModeEnum::Smart) {
             self.auto_mode.store(true, Ordering::SeqCst);
             self.dataver.changed();
@@ -187,7 +188,7 @@ impl<'a> HvacFanControl<'a> {
     }
 
     /// Write PercentSetting attribute and dispatch to handle.
-    pub fn write_percent_setting(&self, val: Nullable<u8>) -> Result<(), Error> {
+    pub fn write_percent_setting(&self, val: Nullable<u8>) -> Result<(), DmError> {
         match val.into_option() {
             None => {
                 self.auto_mode.store(true, Ordering::SeqCst);
@@ -199,19 +200,19 @@ impl<'a> HvacFanControl<'a> {
                 self.apply_manual_percent(p);
                 Ok(())
             }
-            Some(_) => Err(ErrorCode::ConstraintError.into()),
+            Some(_) => Err(DmErrorCode::Status(ImStatusErrorCode::ConstraintError).into()),
         }
     }
 
     /// Write SpeedSetting attribute and dispatch to handle.
-    pub fn write_speed_setting(&self, val: Nullable<u8>) -> Result<(), Error> {
+    pub fn write_speed_setting(&self, val: Nullable<u8>) -> Result<(), DmError> {
         self.write_percent_setting(val)
     }
 
     /// Write RockSetting attribute and dispatch to handle.
-    pub fn write_rock_setting(&self, val: RockBitmap) -> Result<(), Error> {
+    pub fn write_rock_setting(&self, val: RockBitmap) -> Result<(), DmError> {
         if !(val - RockBitmap::ROCK_UP_DOWN).is_empty() {
-            return Err(ErrorCode::ConstraintError.into());
+            return Err(DmErrorCode::Status(ImStatusErrorCode::ConstraintError).into());
         }
 
         let v_swing = val.contains(RockBitmap::ROCK_UP_DOWN);
@@ -273,7 +274,7 @@ impl<'a> MatterCluster for HvacFanControl<'a> {
 }
 
 impl<'a> AsyncHandler for HvacFanControl<'a> {
-    async fn read(&self, ctx: impl ReadContext, reply: impl ReadReply) -> Result<(), Error> {
+    async fn read(&self, ctx: impl ReadContext, reply: impl ReadReply) -> Result<(), DmError> {
         self.config
             .readiness
             .mark_fan_control_ready_for_fabric(ctx.attr().fab_idx);
@@ -284,33 +285,33 @@ impl<'a> AsyncHandler for HvacFanControl<'a> {
             } else {
                 match ctx.attr().attr_id as u16 {
                     x if x == fan_control::AttributeId::FanMode as u16 => {
-                        Reply::set(writer, self.fan_mode())
+                        Ok(Reply::set(writer, self.fan_mode())?)
                     }
                     x if x == fan_control::AttributeId::FanModeSequence as u16 => {
-                        Reply::set(writer, self.fan_mode_sequence())
+                        Ok(Reply::set(writer, self.fan_mode_sequence())?)
                     }
                     x if x == fan_control::AttributeId::PercentSetting as u16 => {
-                        Reply::set(writer, self.percent_setting())
+                        Ok(Reply::set(writer, self.percent_setting())?)
                     }
                     x if x == fan_control::AttributeId::PercentCurrent as u16 => {
-                        Reply::set(writer, self.percent_current())
+                        Ok(Reply::set(writer, self.percent_current())?)
                     }
                     x if x == fan_control::AttributeId::SpeedMax as u16 => {
-                        Reply::set(writer, self.speed_max())
+                        Ok(Reply::set(writer, self.speed_max())?)
                     }
                     x if x == fan_control::AttributeId::SpeedSetting as u16 => {
-                        Reply::set(writer, self.speed_setting())
+                        Ok(Reply::set(writer, self.speed_setting())?)
                     }
                     x if x == fan_control::AttributeId::SpeedCurrent as u16 => {
-                        Reply::set(writer, self.speed_current())
+                        Ok(Reply::set(writer, self.speed_current())?)
                     }
                     x if x == fan_control::AttributeId::RockSupport as u16 => {
-                        Reply::set(writer, self.rock_support())
+                        Ok(Reply::set(writer, self.rock_support())?)
                     }
                     x if x == fan_control::AttributeId::RockSetting as u16 => {
-                        Reply::set(writer, self.rock_setting())
+                        Ok(Reply::set(writer, self.rock_setting())?)
                     }
-                    _ => Err(ErrorCode::AttributeNotFound.into()),
+                    _ => Err(DmErrorCode::Status(ImStatusErrorCode::UnsupportedAttribute).into()),
                 }
             }
         } else {
@@ -318,7 +319,7 @@ impl<'a> AsyncHandler for HvacFanControl<'a> {
         }
     }
 
-    async fn write(&self, ctx: impl WriteContext) -> Result<(), Error> {
+    async fn write(&self, ctx: impl WriteContext) -> Result<(), DmError> {
         ctx.attr().check_dataver(self.dataver.get())?;
         match ctx.attr().attr_id as u16 {
             x if x == fan_control::AttributeId::FanMode as u16 => {
@@ -345,7 +346,7 @@ impl<'a> AsyncHandler for HvacFanControl<'a> {
                 ctx.notify_changed();
                 Ok(())
             }
-            _ => Err(ErrorCode::AttributeNotFound.into()),
+            _ => Err(DmErrorCode::Status(ImStatusErrorCode::UnsupportedAttribute).into()),
         }
     }
 
@@ -353,8 +354,8 @@ impl<'a> AsyncHandler for HvacFanControl<'a> {
         &self,
         _ctx: impl InvokeContext,
         _reply: impl InvokeReply,
-    ) -> Result<(), Error> {
-        Err(ErrorCode::CommandNotFound.into())
+    ) -> Result<(), DmError> {
+        Err(DmErrorCode::Status(ImStatusErrorCode::UnsupportedCommand).into())
     }
 
     fn bump_dataver(&self, ctx: impl MatchContext) {

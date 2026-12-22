@@ -72,7 +72,7 @@ Universal bare-metal Rust (`no_std` + Embassy async) firmware for the ESP32-C6 b
 
 ### 1. Host Unit Tests
 
-Run host-capable tests on macOS without embedded hardware. Rust 1.99.1 and Bun 1.3.14 are pinned in `mise.toml`; the firmware target is `riscv32imac-unknown-none-elf`.
+Run host-capable tests on macOS without embedded hardware. Rust 1.100.1 and Bun 1.3.14 are pinned in `mise.toml`; the firmware target is `riscv32imac-unknown-none-elf`.
 
 ```bash
 mise exec -- cargo test -p hvac-core -p hvac-adapter-cn105 -p hvac-adapter-gpio -p hvac-adapter-matter -p hvac-adapter-http -p hvac-pairing-tool --target x86_64-apple-darwin

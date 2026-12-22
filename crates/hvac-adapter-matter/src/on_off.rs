@@ -12,10 +12,11 @@ use portable_atomic::AtomicBool;
 
 use rs_matter::dm::clusters::decl::on_off;
 use rs_matter::dm::{
-    AsyncHandler, Cluster, Dataver, DeviceType, HandlerContext, InvokeContext, InvokeReply,
-    MatchContext, ReadContext, ReadReply, Reply, WriteContext,
+    AsyncHandler, Cluster, Dataver, DeviceType, DmError, DmErrorCode, HandlerContext,
+    ImStatusErrorCode, InvokeContext, InvokeReply, MatchContext, ReadContext, ReadReply, Reply,
+    WriteContext,
 };
-use rs_matter::error::{Error, ErrorCode};
+use rs_matter::error::Error;
 use rs_matter::with;
 
 use hvac_core::domain::HvacState;
@@ -111,7 +112,7 @@ impl<'a> MatterCluster for HvacOnOff<'a> {
 }
 
 impl<'a> AsyncHandler for HvacOnOff<'a> {
-    async fn read(&self, ctx: impl ReadContext, reply: impl ReadReply) -> Result<(), Error> {
+    async fn read(&self, ctx: impl ReadContext, reply: impl ReadReply) -> Result<(), DmError> {
         self.config
             .readiness
             .mark_on_off_ready_for_fabric(ctx.attr().fab_idx);
@@ -121,8 +122,10 @@ impl<'a> AsyncHandler for HvacOnOff<'a> {
                 Self::CLUSTER.read(ctx.attr(), writer)
             } else {
                 match ctx.attr().attr_id as u16 {
-                    x if x == on_off::AttributeId::OnOff as u16 => Reply::set(writer, self.is_on()),
-                    _ => Err(ErrorCode::AttributeNotFound.into()),
+                    x if x == on_off::AttributeId::OnOff as u16 => {
+                        Ok(Reply::set(writer, self.is_on())?)
+                    }
+                    _ => Err(DmErrorCode::Status(ImStatusErrorCode::UnsupportedAttribute).into()),
                 }
             }
         } else {
@@ -130,11 +133,15 @@ impl<'a> AsyncHandler for HvacOnOff<'a> {
         }
     }
 
-    async fn write(&self, _ctx: impl WriteContext) -> Result<(), Error> {
-        Err(ErrorCode::InvalidAction.into())
+    async fn write(&self, _ctx: impl WriteContext) -> Result<(), DmError> {
+        Err(DmErrorCode::Status(ImStatusErrorCode::InvalidAction).into())
     }
 
-    async fn invoke(&self, ctx: impl InvokeContext, _reply: impl InvokeReply) -> Result<(), Error> {
+    async fn invoke(
+        &self,
+        ctx: impl InvokeContext,
+        _reply: impl InvokeReply,
+    ) -> Result<(), DmError> {
         match ctx.cmd().cmd_id as u16 {
             x if x == on_off::CommandId::Off as u16 => {
                 self.handle_off();
@@ -163,7 +170,7 @@ impl<'a> AsyncHandler for HvacOnOff<'a> {
                 );
                 Ok(())
             }
-            _ => Err(ErrorCode::CommandNotFound.into()),
+            _ => Err(DmErrorCode::Status(ImStatusErrorCode::UnsupportedCommand).into()),
         }
     }
 
