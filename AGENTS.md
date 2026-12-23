@@ -13,7 +13,7 @@ For Rust and Cargo commands, use `mise`. The repositories pin Rust 1.100.1 and B
 Designed with **Hexagonal Architecture (Ports & Adapters)** to keep universal domain logic completely decoupled from hardware and protocol implementations:
 1. **Single Source of Truth:** Canonical state lives in `hvac-core` and synchronizes continuously with the physical unit over UART1 (`2400` baud `8E1`).
 2. **Room Air Conditioner Device Type:** Exposes Endpoint 1 as `DEV_TYPE_ROOM_AIR_CONDITIONER` (`0x0072`, rev 2) hosting `OnOff`, `Thermostat`, and `FanControl` clusters with vane swing oscillation.
-3. **Dual-Bank Fail-Safe OTA:** Ed25519-signed firmware updates flashed to inactive slot with automatic bootloader rollback watchdog.
+3. **Dual-Bank Fail-Safe OTA:** Ed25519-signed firmware updates flashed to inactive slot with automatic rollback if an update fails to start (done by the firmware first thing in `main`, not by the bootloader).
 
 ### Tech Stack
 
@@ -24,7 +24,7 @@ Designed with **Hexagonal Architecture (Ports & Adapters)** to keep universal do
 - **HAL:** `esp-hal` + `esp-radio` (WiFi/BLE)
 - **Matter:** `rs-matter` + `rs-matter-embassy` (bare-metal Matter over WiFi)
 - **HVAC Protocol:** Mitsubishi Electric CN105 (packet framing, checksum, connect handshake, 0x42 polling, 0x41 mutations)
-- **OTA Updates:** HTTP streaming over Wi-Fi (port 8080) with Ed25519 signature verification and dual-bank bootloader rollback
+- **OTA Updates:** HTTP streaming over Wi-Fi (port 8080) with Ed25519 signature verification and dual-bank rollback
 
 ---
 

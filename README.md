@@ -10,7 +10,7 @@ Universal bare-metal Rust (`no_std` + Embassy async) firmware for the ESP32-C6 b
 - 💨 **Fan Control Cluster (Endpoint 2)** — Fan speed adjustment (Auto, Quiet, Speeds 1–4) and vane oscillation toggling (vertical and horizontal swing).
 - 📱 **Multi-Service Apple Home Model** — Discovered natively in Apple Home as an integrated climate tile with interactive dial and multi-speed fan controls.
 - 🌐 **Pre-Gzipped Web Dashboard & REST API** — High-performance embedded web dashboard (< 5 KiB gzipped) on port 8080 with live telemetry, manual controls, and uptime logs.
-- 🔒 **Dual-Bank Fail-Safe OTA** — Over-The-Air wireless firmware updates via HTTP with Ed25519 signature verification and automatic bootloader rollback.
+- 🔒 **Dual-Bank Fail-Safe OTA** — Over-The-Air wireless firmware updates via HTTP with Ed25519 signature verification and automatic rollback if an update fails to start.
 - ⚡ **Hexagonal Architecture (Ports & Adapters)** — Core HVAC domain is completely decoupled from Mitsubishi CN105 protocol and Matter stack. Host tests execute in ~1 second without hardware.
 - 🔘 **Dual-Stage Reset Button** — Hold `BOOT` button for 5–10s to wipe Matter credentials (ecosystem unpair while keeping Wi-Fi); hold > 10s for full factory reset.
 
