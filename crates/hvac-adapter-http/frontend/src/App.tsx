@@ -2,7 +2,6 @@ import {
   Badge,
   DashboardShell,
   type EcosystemStrategy,
-  LastFailureCard,
   MatterEcosystemPanel,
   Toast,
 } from '@embedded-device-foundation/dashboard-core';
@@ -159,16 +158,7 @@ export function App() {
           <span class="normal-case">CN105</span>
         </Badge>
       }
-      controlTab={
-        <div class="space-y-4">
-          <HvacControls hvac={store.hvac()} onControl={handleControl} />
-          <LastFailureCard
-            lastFailure={lastFailure()}
-            isClearingFailure={isClearingFailure()}
-            onClearLastFailure={handleClearLastFailure}
-          />
-        </div>
-      }
+      controlTab={<HvacControls hvac={store.hvac()} onControl={handleControl} />}
       status={store.status()}
       themeStorageKey="hvac_theme"
       ecosystemStrategies={ecosystemStrategies}
@@ -176,6 +166,9 @@ export function App() {
       loadLogs={fetchLogs}
       onReboot={handleReboot}
       onFactoryReset={handleFactoryReset}
+      lastFailure={lastFailure()}
+      isClearingFailure={isClearingFailure()}
+      onClearLastFailure={handleClearLastFailure}
       toast={<Toast message={toastMsg()} type={toastType()} />}
     />
   );
